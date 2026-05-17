@@ -19,6 +19,8 @@ import '../../../widgets/document_send_dialog.dart';
 import '../../../widgets/goal_set_sheet.dart';
 import '../../../theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../services/payment_initiation_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MemberDetailScreen extends StatefulWidget {
   final MemberModel member;
@@ -91,6 +93,12 @@ class _MemberDetailScreenState extends State<MemberDetailScreen>
             if (!_isActive)
               _optionTile(Icons.refresh_rounded,  'Rejoin Membership',     AppColors.success,  'rejoin',
                   subtitle: 'Renew expired membership'),
+            if (!_isActive)
+              _optionTile(Icons.link_rounded, 'Send Renewal Link', AppColors.turquoise, 'renew_link',
+                  subtitle: 'Initiate online payment'),
+            if ((currentMember?.dueAmount ?? 0) > 0)
+              _optionTile(Icons.link_rounded, 'Send Dues Link', AppColors.turquoise, 'dues_link',
+                  subtitle: 'Initiate due payment online'),
             _optionTile(Icons.message_rounded,    'Send WhatsApp Reminder', AppColors.whatsApp, 'whatsapp'),
             _optionTile(Icons.smart_toy_rounded,  'View AI Plan & Override', AppColors.primary, 'override_ai'),
             _optionTile(
@@ -121,6 +129,10 @@ class _MemberDetailScreenState extends State<MemberDetailScreen>
         final updated = await Navigator.push<bool>(context,
             MaterialPageRoute(builder: (_) => RejoinMemberScreen(member: currentMember!)));
         if (updated == true) _loadMemberData();
+      case 'renew_link':
+        _generateAndSharePaymentLink('renewal');
+      case 'dues_link':
+        _generateAndSharePaymentLink('due');
       case 'override_ai':
         Navigator.push(context, MaterialPageRoute(
           builder: (_) => TrainerPlanOverrideScreen(
@@ -157,6 +169,94 @@ class _MemberDetailScreenState extends State<MemberDetailScreen>
   }
 
   // ── Actions ──────────────────────────────────────────────────────
+
+  Future<void> _generateAndSharePaymentLink(String type) async {
+    if (currentMember == null) return;
+
+    // Determine the amount based on the type
+    double amount = 0;
+    String? planName;
+    if (type == 'due') {
+      amount = currentMember!.dueAmount;
+    } else if (type == 'renewal') {
+      // Assuming a renewal defaults to their current plan.
+      // We'll prompt if we need to but for now fallback to the member's finalAmount from last time
+      // or we can just send them a fixed amount. Actually, we should probably let them enter it
+      // but the member app has logic for plan selection.
+      // Since the prompt says "initiate a renewal", we'll just use their last plan's finalAmount.
+      amount = currentMember!.finalAmount;
+      planName = currentMember!.plan;
+    }
+
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid amount for payment link.')),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+    try {
+      final link = await PaymentInitiationService.instance.generatePaymentLink(
+        memberId: currentMember!.id,
+        amount: amount,
+        type: type,
+        planName: planName,
+      );
+
+      if (link != null && mounted) {
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Payment Link Generated'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Share this link with the member to collect payment online:'),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(link, style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(context);
+                  final message = 'Hi ${currentMember!.name},\n\nPlease complete your $type payment of Rs.${amount.toStringAsFixed(0)} using this secure link:\n$link\n\nThanks,\nSpring Health Studio';
+                  final phone = WhatsAppService.formatPhoneNumber(currentMember!.phone);
+                  final url = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(message)}');
+                  if (await canLaunchUrl(url)) {
+                    await launchUrl(url);
+                  }
+                },
+                icon: const Icon(Icons.share),
+                label: const Text('Share via WhatsApp'),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.whatsApp),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
 
   Future<void> _toggleArchive() async {
     if (currentMember == null) return;

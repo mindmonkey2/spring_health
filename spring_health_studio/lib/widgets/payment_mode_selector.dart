@@ -51,6 +51,15 @@ class PaymentModeSelector extends StatelessWidget {
                 Colors.orange,
               ),
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildModeCard(
+                context,
+                'Payment Link',
+                Icons.link_rounded,
+                Colors.teal,
+              ),
+            ),
           ],
         ),
       ],

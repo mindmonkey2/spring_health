@@ -272,3 +272,125 @@ exports.razorpayWebhook = onRequest(
   { secrets: ["RAZORPAY_WEBHOOK_SECRET"] },
   app
 );
+
+const Razorpay = require("razorpay");
+
+// API to generate Razorpay Payment Link
+exports.initiateRazorpayPayment = onCall(
+  { secrets: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"] },
+  async (request) => {
+    // 1. Authentication check
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+
+    // 2. Authorization check (Only staff can initiate payment links)
+    const callerUid = request.auth.uid;
+    const userDoc = await admin.firestore().collection("users").doc(callerUid).get();
+    const userData = userDoc.data();
+    const role = userData ? userData.role : null;
+
+    if (role !== "owner" && role !== "receptionist" && role !== "admin") {
+      throw new HttpsError("permission-denied", "Only staff members can initiate payment links.");
+    }
+
+    // 3. Input validation
+    const { memberId, amount, type, planName } = request.data;
+
+    if (!memberId || typeof memberId !== "string") {
+      throw new HttpsError("invalid-argument", "The 'memberId' must be a non-empty string.");
+    }
+    if (!amount || typeof amount !== "number" || amount <= 0) {
+      throw new HttpsError("invalid-argument", "The 'amount' must be a positive number.");
+    }
+    if (!type || (type !== "renewal" && type !== "due")) {
+      throw new HttpsError("invalid-argument", "The 'type' must be 'renewal' or 'due'.");
+    }
+
+    try {
+      // Get member details
+      const memberDoc = await admin.firestore().collection("members").doc(memberId).get();
+      if (!memberDoc.exists) {
+        throw new HttpsError("not-found", "Member not found.");
+      }
+      const memberData = memberDoc.data();
+
+      // Ensure Razorpay keys exist
+      const keyId = process.env.RAZORPAY_KEY_ID;
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+      if (!keyId || !keySecret) {
+        console.error("Missing RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET");
+        throw new HttpsError("internal", "Payment gateway is not properly configured.");
+      }
+
+      // Initialize Razorpay
+      const instance = new Razorpay({
+        key_id: keyId,
+        key_secret: keySecret,
+      });
+
+      // Construct payment link options
+      // Amount in paise
+      const amountInPaise = Math.round(amount * 100);
+      const referenceId = `sh_${type}_${memberId}_${Date.now()}`;
+
+      const options = {
+        amount: amountInPaise,
+        currency: "INR",
+        accept_partial: false,
+        reference_id: referenceId,
+        description: type === "renewal"
+            ? `Spring Health Studio - ${planName || 'Membership'} Renewal`
+            : "Spring Health Studio - Due Payment",
+        customer: {
+          name: memberData.name || "",
+          contact: memberData.phone ? memberData.phone.replace(/[^\d+]/g, '') : "",
+          email: memberData.email || ""
+        },
+        notify: {
+          sms: false,
+          email: false
+        },
+        reminder_enable: false,
+        notes: {
+          memberId: memberId,
+          planName: planName || "",
+          paymentType: type
+        }
+      };
+
+      console.log("Creating Razorpay Payment Link:", options);
+
+      // Create Payment Link
+      const paymentLink = await instance.paymentLink.create(options);
+
+      // Store intent in Firestore so we don't prematurely verify the payment
+      await admin.firestore().collection("payment_intents").add({
+        memberId: memberId,
+        amount: amount,
+        type: type,
+        planName: planName || null,
+        status: "pending",
+        razorpayLinkId: paymentLink.id,
+        paymentLinkUrl: paymentLink.short_url,
+        referenceId: referenceId,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: callerUid
+      });
+
+      return {
+        success: true,
+        paymentLinkId: paymentLink.id,
+        paymentLinkUrl: paymentLink.short_url
+      };
+
+    } catch (error) {
+      console.error("Error creating payment link:", error);
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+      throw new HttpsError("internal", "Failed to initiate payment. Please try again.");
+    }
+  }
+);

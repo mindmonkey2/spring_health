@@ -1,6 +1,6 @@
 # Spring Health Applications — Engineering Memory Document
-**Last Updated:** May 13, 2026
-**Admin App:** ~97% (53/55 features) | **Member App:** ~95% (74 features)
+**Last Updated:** May 15, 2026
+**Admin App:** ~98% (54/55 features) | **Member App:** ~97% (75 features)
 
 ---
 
@@ -203,13 +203,10 @@ dependencies:
     createdByUid (String) fields added to model, toMap, fromMap, copyWith
 53. CreateAnnouncementScreen — refactored to use AnnouncementService
     (was raw Firestore). targetBranches and createdByUid now persisted.
-50. WarAdminScreen — Start War (exercise from warCount % 7 rotation), Complete War (WriteBatch rank assignment, XP via gamification_events), confirmation dialog, loading overlay, Week number display
-51. AdminGamificationDashboardScreen — Weekly Wars tile added, navigates to WarAdminScreen
-52. AnnouncementModel — targetBranches (List<String>) and createdByUid (String) fields added to model, toMap, fromMap, copyWith
-53. CreateAnnouncementScreen — refactored to use AnnouncementService (was raw Firestore). targetBranches and createdByUid now persisted.
+54. Razorpay Integration — End-to-end payment gateway for manual link generation
+    and online renewals via Studio App.
 
 **Remaining High-Priority:**
-- Online payment gateway (Razorpay) for member renewals
 - In-app trainer chat or structured workout feedback
 - Trainer commission calculation and tracking
 - Email-based daily/weekly summary reports
@@ -516,6 +513,8 @@ returns `{'id': doc.id, ...data}` — the `id` is the Firestore document ID.
     home screen goal progress card, trainer dashboard chips,
     shared GoalSetSheet widget.
     flutter analyze 0 issues both apps.
+80. Razorpay Integration — In-app renewals via Member App, verified
+    by secure webhook in backend to prevent client-side finalization fraud.
 
 56. GamificationService.processEvent() — single XP entry point.
     13 event types: checkin(20), workout(30), personalbest(50),
@@ -598,7 +597,6 @@ returns `{'id': doc.id, ...data}` — the `id` is the Firestore document ID.
 - `WorkoutType.fromString` (in `fitness_stats_model.dart`) is now fully covered by unit tests in `spring_health_member_app/test/models/fitness_stats_model_test.dart`. Tests cover keywords (upper, power, cardio, run, yoga, leg, full, hiit), case-insensitivity, substrings, and default 'other' fallback. (Verified April 2026).
 
 **Pending Features:**
-- Online member renewal with Razorpay
 - Enhanced trainer interaction (chat, feedback)
 - Body measurements and progress photo tracking
 - Class booking and scheduling
@@ -688,7 +686,6 @@ match /memberPhotos/{filename}
 ### 6.1 Admin App — 100
 
 **Remaining:**
-- Razorpay online payment gateway
 - Trainer in-app chat / workout feedback
 - Trainer commission calculation
 - Email-based summary reports (daily/weekly)
@@ -714,7 +711,6 @@ match /memberPhotos/{filename}
   - Home screen AI banner: recoveryStatus chip + coachNote preview + button
 
 **Remaining:**
-- Razorpay online renewal
 - Trainer interaction
 - Body measurements + progress photos
 - Class booking / scheduling
@@ -1079,6 +1075,14 @@ Security Fix (May 15, 2026):
 42. Verify outputs go in git commit body, not in task chat
     - Always include verification outputs directly in the commit message body.
     - Fixed Thread 14.
+
+43. Razorpay webhook flow: Client must NOT finalize payments
+    - Clients can only initiate Razorpay checkout and receive the payment ID.
+    - Payment verification and subsequent Firestore renewals must be handled
+      exclusively by a secure backend (Firebase Cloud Functions webhook).
+    - Client apps must provide metadata (like `memberId` and `planName`)
+      via Razorpay's `notes` object to enable contextless authoritative backend processing.
+    - Fixed Thread 16.
 
 ### Code Review Checklist (Pre-PR)
 

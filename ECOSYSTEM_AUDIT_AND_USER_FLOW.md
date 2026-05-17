@@ -50,10 +50,10 @@ The high-level business purpose is to provide a seamless, integrated digital exp
 
 ### Payment and renewal flow
 - **Trigger:** Membership expires or payment is due.
-- **Main steps:** Receptionist flags dues in Studio -> Member notified (FCM) -> Receptionist records manual payment in Studio -> Membership dates updated. (Online renewal flow is pending).
+- **Main steps:** Receptionist flags dues in Studio or Member initiates renewal in app -> Razorpay checkout handles transaction -> Webhook verifies payment via Firebase Cloud Functions -> Backend finalizes payment and updates membership dates.
 - **Firestore collections touched:** `payments`, `members`, `notifications`
-- **Member-facing result:** Membership expiry date is extended.
-- **Status marker:** [IN PROGRESS] (Manual payments completed, Razorpay online payments pending)
+- **Member-facing result:** Membership expiry date is extended automatically after successful payment.
+- **Status marker:** [COMPLETED] (Manual payments and Razorpay online payments completed)
 
 ### Announcement flow
 - **Trigger:** Owner or Receptionist creates announcement in Studio.
@@ -115,7 +115,7 @@ The high-level business purpose is to provide a seamless, integrated digital exp
 - Payments
   - Record cash/manual payment: [COMPLETED]
   - Dues tracking: [COMPLETED]
-  - Razorpay online gateway: [PENDING]
+  - Razorpay online gateway: [COMPLETED]
 - Attendance
   - QR Code scanner: [COMPLETED]
   - Manual check-in: [COMPLETED]
@@ -154,7 +154,7 @@ The high-level business purpose is to provide a seamless, integrated digital exp
   - Wearable syncing (Health Connect): [COMPLETED]
 - Payments
   - View payment history: [COMPLETED]
-  - Razorpay online renewal: [PENDING]
+  - Razorpay online renewal: [COMPLETED]
 - Announcements
   - View and mark as read: [COMPLETED]
 - Gamification
@@ -206,7 +206,7 @@ To maintain system integrity, the following rules must be strictly adhered to:
 | Dashboard | [COMPLETED] | [COMPLETED] | [PLANNED] | |
 | Gamification | [COMPLETED] | [COMPLETED] | [N/A] | Clash Wars / XP fully operational |
 | AI / Health | [IN PROGRESS] | [COMPLETED] | [PLANNED] | Phase 4 UI done on Member side |
-| Payments | [IN PROGRESS] | [IN PROGRESS] | [N/A] | Manual done; Razorpay pending |
+| Payments | [COMPLETED] | [COMPLETED] | [N/A] | Manual and Razorpay completed |
 | Social | [N/A] | [PARTIAL] | [N/A] | Foundation laid; Duels deferred |
 | Trainer Tools | [PENDING] | [PENDING] | [PLANNED] | Feedback/Chat/Commissions pending |
 

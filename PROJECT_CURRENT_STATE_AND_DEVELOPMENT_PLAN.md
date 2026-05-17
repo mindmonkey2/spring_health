@@ -9,8 +9,8 @@ This document is the living delivery-state and roadmap for the Spring Health eco
 
 The Spring Health ecosystem is largely feature-complete for core operations, with ongoing work focused on advanced features and remaining integrations.
 
-- **Studio app:** ~97% complete. Core management, attendance, reporting, and announcements are fully functional. Pending integration of Razorpay for online payments, trainer chat, and email-based summary reports.
-- **Member app:** ~95% complete. Core workout tracking, AI coaching, gamification, and attendance are fully functional. Pending Razorpay integration, body measurements, class booking, and completion of the social roadmap.
+- **Studio app:** ~98% complete. Core management, attendance, reporting, and announcements are fully functional. Razorpay integration for online payments is complete. Pending trainer chat, and email-based summary reports.
+- **Member app:** ~97% complete. Core workout tracking, AI coaching, gamification, and attendance are fully functional. Razorpay online renewal is complete. Pending body measurements, class booking, and completion of the social roadmap.
 - **Social:** Basic infrastructure (collections, IDOR rules) is implemented. Advanced features like 1v1 duels are deferred.
 - **AI:** Phase 4 UI (AiCoachScreen) is implemented in the Member App, featuring Today/Week/Diet tabs, medical hold logic, and Gemini integration.
 - **Gamification:** Core XP, streaks, badges, and Clash/Weekly Wars are fully operational. Single entry point (`processEvent`) enforced.
@@ -19,6 +19,10 @@ The Spring Health ecosystem is largely feature-complete for core operations, wit
 
 ## 3. Recently completed work
 
+- **May 15, 2026 (Thread 16: Razorpay Integration):**
+  - Full end-to-end Razorpay gateway integration across Member and Studio apps.
+  - Implemented secure backend webhook for payment verification and renewal finalization.
+  - Updated payment flows, models, and UI screens.
 - **May 13, 2026 (T15-PRE Regression Fix):**
   - Restored Firebase project configuration for member app Android.
   - Corrected `warwinner` XP from 500 to 200.
@@ -40,14 +44,12 @@ The Spring Health ecosystem is largely feature-complete for core operations, wit
 ## 4. Pending roadmap by priority
 
 ### Immediate next tasks
-- **[PENDING] Razorpay online payment integration:** Enable members to renew memberships online and allow receptionists to initiate payment links.
-  - *Dependency:* Shared backend payment verification functions.
-  - *Notes:* Critical for revenue operations.
+- **[IN PROGRESS] Social Feed completion:** Finish UI implementation for liking and commenting on the social feed.
+  - *Dependency:* Existing social collections.
 
 ### Near-term tasks
 - **[PENDING] Body measurements & progress photos:** Allow members to log and visualize physical changes over time.
   - *Notes:* Requires Storage setup for photos.
-- **[IN PROGRESS] Social Feed completion:** Finish UI implementation for liking and commenting on the social feed.
   - *Dependency:* Existing social collections.
 
 ### Medium-term backlog
@@ -68,7 +70,7 @@ The Spring Health ecosystem is largely feature-complete for core operations, wit
 
 ## 6. Cross-app pending features
 
-- **[PENDING] Razorpay online payments:** Studio (payment links) / Member (in-app renewal).
+- **[COMPLETED] Razorpay online payments:** Studio (payment links) / Member (in-app renewal).
 - **[PENDING] Trainer communication & feedback:** Studio (Trainer view) / Member (Feedback viewer).
 - **[PENDING] Class booking & scheduling:** Studio (Schedule creation) / Member (Booking UI).
 - **[PENDING] Body measurements & progress photos:** Member App feature.
@@ -86,11 +88,10 @@ The Spring Health ecosystem is largely feature-complete for core operations, wit
 
 ## 8. Recommended task order
 
-1. Implement Razorpay online payment integration (critical revenue feature).
-2. Complete the Social Feed UI (finish in-progress Thread 15 work).
-3. Implement body measurements & progress photos (high member value).
-4. Implement Trainer in-app communication (closes the loop between apps).
-5. Implement Class booking & scheduling.
+1. Complete the Social Feed UI (finish in-progress Thread 15 work).
+2. Implement body measurements & progress photos (high member value).
+3. Implement Trainer in-app communication (closes the loop between apps).
+4. Implement Class booking & scheduling.
 
 ## 9. Document maintenance rules
 

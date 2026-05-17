@@ -7,6 +7,7 @@ import '../../core/config/app_config.dart';
 import '../../models/member_model.dart';
 import '../../services/firebase_auth_service.dart';
 import '../auth/login_screen.dart';
+import '../renewal/renewal_screen.dart';
 
 class MembershipExpiredScreen extends StatelessWidget {
   final MemberModel member;
@@ -180,7 +181,14 @@ class MembershipExpiredScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () => _showRenewalInfo(context),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RenewalScreen(member: member),
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text(
                     'RENEW MEMBERSHIP',
@@ -260,132 +268,6 @@ class MembershipExpiredScreen extends StatelessWidget {
           style: AppTextStyles.bodyMedium.copyWith(
             color: valueColor,
             fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _showRenewalInfo(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.cardSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.gray600,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            Icon(Icons.refresh_rounded, color: AppColors.neonLime, size: 48),
-            const SizedBox(height: 16),
-
-            Text(
-              'HOW TO RENEW',
-              style: AppTextStyles.heading3.copyWith(
-                color: AppColors.neonLime,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            _buildStepRow(
-              '1',
-              'Visit Spring Health reception',
-              Icons.store_rounded,
-            ),
-            const SizedBox(height: 16),
-            _buildStepRow(
-              '2',
-              'Choose your membership plan',
-              Icons.fitness_center_rounded,
-            ),
-            const SizedBox(height: 16),
-            _buildStepRow(
-              '3',
-              'Make payment (Cash / UPI / Card)',
-              Icons.payments_rounded,
-            ),
-            const SizedBox(height: 16),
-            _buildStepRow(
-              '4',
-              'Your app will unlock automatically',
-              Icons.lock_open_rounded,
-            ),
-
-            const SizedBox(height: 32),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonLime,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'GOT IT',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStepRow(String step, String text, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.neonLime.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.neonLime.withValues(alpha: 0.4),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              step,
-              style: TextStyle(
-                color: AppColors.neonLime,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Icon(icon, color: AppColors.gray400, size: 18),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.white),
           ),
         ),
       ],

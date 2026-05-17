@@ -7,6 +7,9 @@ import '../../widgets/document_send_dialog.dart';
 import '../../widgets/payment_mode_selector.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../theme/app_colors.dart';
+import '../../services/payment_initiation_service.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../services/whatsapp_service.dart';
 
 class CollectDuesScreen extends StatefulWidget {
   final MemberModel member;
@@ -73,6 +76,64 @@ class _CollectDuesScreenState extends State<CollectDuesScreen> {
 
       if (collectionAmount > widget.member.dueAmount) {
         throw Exception('Collection amount cannot exceed due amount');
+      }
+
+      if (_selectedPaymentMode == 'Payment Link') {
+        // Just generate the link and show it, do NOT update member balances yet
+        final link = await PaymentInitiationService.instance.generatePaymentLink(
+          memberId: widget.member.id,
+          amount: collectionAmount,
+          type: 'due',
+        );
+
+        if (link != null && mounted) {
+          showDialog(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('Payment Link Generated'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Share this link with the member to collect payment online:'),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(link, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.pop(context, true); // Optionally close collect screen
+                  },
+                  child: const Text('Close'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    Navigator.pop(context, true);
+                    final message = 'Hi ${widget.member.name},\n\nPlease complete your due payment of Rs.${collectionAmount.toStringAsFixed(0)} using this secure link:\n$link\n\nThanks,\nSpring Health Studio';
+                    final phone = WhatsAppService.formatPhoneNumber(widget.member.phone);
+                    final url = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(message)}');
+                    if (await canLaunchUrl(url)) {
+                      await launchUrl(url);
+                    }
+                  },
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share via WhatsApp'),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.whatsApp),
+                ),
+              ],
+            ),
+          );
+        }
+        return; // Don't proceed to update member
       }
 
       // Calculate payment breakdown

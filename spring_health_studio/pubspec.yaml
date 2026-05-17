@@ -51,6 +51,7 @@ dependencies:
 
   flutter_animate: any
   firebase_ai: ^3.10.0
+  cloud_functions: ^6.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

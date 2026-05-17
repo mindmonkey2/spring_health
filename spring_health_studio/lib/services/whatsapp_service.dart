@@ -21,7 +21,6 @@ class WhatsAppService {
   // ═══════════════════════════════════════════════════════════════
 
   // Format phone number for WhatsApp (remove spaces, dashes, add country code)
-  @visibleForTesting
   static String formatPhoneNumber(String phone) {
     // Remove all non-digit characters
     String cleaned = phone.replaceAll(RegExp(r'[^\d+]'), '');

@@ -20,8 +20,8 @@ This document covers the complete CI/CD pipeline for both Flutter apps in this m
 
 | Project ID | Used by | URL |
 |-----------|---------|-----|
-| `springhealth-d00aa` | Member app (Android + Web) | `springhealth-d00aa.web.app` |
-| `springhealth-d00aa` | Studio app (Web, secondary site) | `springhealth-studio.web.app` |
+| `spring-health-studio-f4930` | Member app (Android + Web) | `spring-health-studio-f4930.web.app` |
+| `spring-health-studio-f4930` | Studio app (Web, secondary site) | `springhealth-studio.web.app` |
 
 ---
 
@@ -62,18 +62,18 @@ Stale runs on the same branch are cancelled automatically when a new commit arri
 Builds both apps for web and deploys to Firebase Hosting.
 
 ### On a pull request
-- Member app → unique preview URL, e.g. `member-app--pr42-abc123--springhealth-d00aa.web.app`
+- Member app → unique preview URL, e.g. `member-app--pr42-abc123--spring-health-studio-f4930.web.app`
 - Studio app → unique preview URL, e.g. `springhealth-studio--pr42-abc123.web.app`
 - GitHub Action posts both URLs as a comment on the PR automatically
 
 ### On merge to `main`
-- Member app → `https://springhealth-d00aa.web.app` (live)
+- Member app → `https://spring-health-studio-f4930.web.app` (live)
 - Studio app → `https://springhealth-studio.web.app` (live)
 
 ### Firebase setup (already done)
-- Default hosting site: `springhealth-d00aa` (member app)
+- Default hosting site: `spring-health-studio-f4930` (member app)
 - Secondary hosting site: `springhealth-studio` (studio app)
-- Service account: `github-actions-deploy@springhealth-d00aa.iam.gserviceaccount.com`
+- Service account: `github-actions-deploy@spring-health-studio-f4930.iam.gserviceaccount.com`
 - Roles: `roles/firebasehosting.admin`
 
 ### GitHub secret required
@@ -101,7 +101,7 @@ Runs on every push to `main`. Builds a signed release APK for the member app and
 |-------|---------|
 | `testers` | `chiluka.sridher@gmail.com` |
 
-To add more testers: Firebase Console → `springhealth-d00aa` → App Distribution → Groups → testers → Add testers.
+To add more testers: Firebase Console → `spring-health-studio-f4930` → App Distribution → Groups → testers → Add testers.
 
 ### Android signing
 The keystore is generated with:
@@ -121,7 +121,7 @@ The keystore is stored exclusively as a GitHub secret (`ANDROID_KEYSTORE_BASE64`
 | `FIREBASE_APP_ID_MEMBER_ANDROID` | Firebase app ID for the Android app |
 
 ### Firebase setup (already done)
-- App Distribution enabled on `springhealth-d00aa`
+- App Distribution enabled on `spring-health-studio-f4930`
 - `testers` group created
 - Service account granted `roles/firebaseappdistro.admin`
 
@@ -184,7 +184,7 @@ Uses `apple-actions/upload-testflight-build` or Fastlane `pilot` on a `macos-lat
 
 ## Service Account Summary
 
-**Service account:** `github-actions-deploy@springhealth-d00aa.iam.gserviceaccount.com`
+**Service account:** `github-actions-deploy@spring-health-studio-f4930.iam.gserviceaccount.com`
 
 | Role | Purpose |
 |------|---------|
@@ -212,7 +212,7 @@ All secrets are stored in **GitHub → repo Settings → Secrets and variables �
 
 To add someone to the Android tester group without touching code:
 
-1. Firebase Console → `springhealth-d00aa` → **App Distribution**
+1. Firebase Console → `spring-health-studio-f4930` → **App Distribution**
 2. Click **Testers & Groups** → `testers`
 3. Click **Add testers** → enter email address
 4. They receive an invite email with installation instructions

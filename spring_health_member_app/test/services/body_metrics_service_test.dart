@@ -3,15 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spring_health_member/services/body_metrics_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:mockito/annotations.dart';
+import 'body_metrics_service_test.mocks.dart';
+
+@GenerateMocks([FirebaseStorage])
 void main() {
   late FakeFirebaseFirestore fakeFirestore;
+  late MockFirebaseStorage mockStorage;
   late BodyMetricsService service;
   const memberId = 'test_member_123';
   const otherMemberId = 'other_member_456';
 
   setUp(() {
     fakeFirestore = FakeFirebaseFirestore();
-    service = BodyMetricsService(firestore: fakeFirestore);
+    mockStorage = MockFirebaseStorage();
+    service = BodyMetricsService(
+      firestore: fakeFirestore,
+      storage: mockStorage,
+    );
   });
 
   group('BodyMetricsService.getMetricsStream', () {
@@ -96,6 +106,7 @@ void main() {
         'arms': 35.0,
         'thighs': 55.0,
         'notes': 'Feeling great',
+        'photoUrl': 'https://example.com/photo.jpg',
         'recordedAt': Timestamp.fromDate(recordedAt),
       });
 
@@ -115,6 +126,7 @@ void main() {
       expect(model.arms, 35.0);
       expect(model.thighs, 55.0);
       expect(model.notes, 'Feeling great');
+      expect(model.photoUrl, 'https://example.com/photo.jpg');
       expect(model.recordedAt, recordedAt);
     });
 

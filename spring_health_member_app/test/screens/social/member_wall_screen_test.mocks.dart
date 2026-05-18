@@ -32,6 +32,31 @@ import 'package:spring_health_member/services/social_service.dart' as _i2;
 /// See the documentation for Mockito's code generation for more information.
 class MockSocialService extends _i1.Mock implements _i2.SocialService {
   @override
+  _i3.Future<void> createSystemPost({
+    required String? memberAuthUid,
+    required String? memberId,
+    required String? memberName,
+    required String? branch,
+    required String? text,
+    required String? sourceType,
+    required String? sourceId,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(#createSystemPost, [], {
+              #memberAuthUid: memberAuthUid,
+              #memberId: memberId,
+              #memberName: memberName,
+              #branch: branch,
+              #text: text,
+              #sourceType: sourceType,
+              #sourceId: sourceId,
+            }),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
+
+  @override
   _i3.Future<void> createPost(_i4.PostModel? post, {_i5.File? imageFile}) =>
       (super.noSuchMethod(
             Invocation.method(#createPost, [post], {#imageFile: imageFile}),

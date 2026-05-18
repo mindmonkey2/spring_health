@@ -249,6 +249,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.neonLime,
+        tooltip: 'Create Post',
         child: const Icon(Icons.add, color: Colors.black),
         onPressed: () {
           Navigator.pushNamed(context, '/social/create', arguments: {

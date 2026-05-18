@@ -166,52 +166,60 @@ class PostCardWidget extends StatelessWidget {
             Row(
               children: [
                 // Like Button
-                InkWell(
-                  onTap: onLikePressed,
-                  borderRadius: BorderRadius.circular(8.0),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isLiked ? Icons.favorite : Icons.favorite_border,
-                          color: isLiked ? AppColors.error : AppColors.gray400,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${post.likeCount}',
-                          style: AppTextStyles.bodyMedium.copyWith(
+                Tooltip(
+                  message: isLiked ? 'Unlike' : 'Like',
+                  child: InkWell(
+                    onTap: onLikePressed,
+                    borderRadius: BorderRadius.circular(8.0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isLiked ? Icons.favorite : Icons.favorite_border,
                             color: isLiked ? AppColors.error : AppColors.gray400,
+                            size: 20,
+                            semanticLabel: isLiked ? 'Unlike' : 'Like',
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Text(
+                            '${post.likeCount}',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: isLiked ? AppColors.error : AppColors.gray400,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
 
                 // Comment Button
-                InkWell(
-                  onTap: onCommentPressed,
-                  borderRadius: BorderRadius.circular(8.0),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.chat_bubble_outline,
-                          color: AppColors.gray400,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${post.commentCount}',
-                          style: AppTextStyles.bodyMedium.copyWith(
+                Tooltip(
+                  message: 'Comment',
+                  child: InkWell(
+                    onTap: onCommentPressed,
+                    borderRadius: BorderRadius.circular(8.0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.chat_bubble_outline,
                             color: AppColors.gray400,
+                            size: 20,
+                            semanticLabel: 'Comment',
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Text(
+                            '${post.commentCount}',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.gray400,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

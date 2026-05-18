@@ -1,0 +1,3 @@
+## 2024-05-18 - Missing ARIA Labels on Icon-only Buttons
+**Learning:** Icon-only buttons (like Like, Comment, or generic Floating Action Buttons) in Flutter require explicit `semanticLabel`s on `Icon`s and `tooltip`s on parent interactable widgets (`IconButton`, `Tooltip` wrap, `FloatingActionButton`) to be accessible to screen readers and mouse hover users.
+**Action:** Always wrap `InkWell`/`GestureDetector` with a `Tooltip` widget and provide `semanticLabel` inside `Icon`s when no adjacent text clearly describes the action. Use `tooltip` properties natively available on `IconButton` and `FloatingActionButton`.

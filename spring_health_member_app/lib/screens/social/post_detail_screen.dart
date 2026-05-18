@@ -348,9 +348,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                           Row(
                             children: [
                               IconButton(
+                                tooltip: isLiked ? 'Unlike' : 'Like',
                                 icon: Icon(
                                   isLiked ? Icons.favorite : Icons.favorite_border,
                                   color: isLiked ? AppColors.neonLime : AppColors.textSecondary,
+                                  semanticLabel: isLiked ? 'Unlike' : 'Like',
                                 ),
                                 onPressed: _handleLikeTap,
                               ),

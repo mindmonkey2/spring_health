@@ -323,8 +323,9 @@ service cloud.firestore {
         || (isSignedIn() && isOwnDocument(uid));
       allow write: if isAdmin();
       match /items/{itemId} {
-        allow read, write: if isAdmin()
+        allow read, update, delete: if isAdmin()
           || (isSignedIn() && isOwnDocument(uid));
+        allow create: if isSignedIn();
       }
     }
 

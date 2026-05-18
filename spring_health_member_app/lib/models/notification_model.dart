@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum NotificationType { xp, badge, gym, announcement }
+enum NotificationType { xp, badge, gym, announcement, social }
 
 class NotificationData {
   final NotificationType type;

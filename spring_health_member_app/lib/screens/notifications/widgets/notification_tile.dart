@@ -15,6 +15,7 @@ class NotificationTile extends StatelessWidget {
     NotificationType.badge => Icons.military_tech_rounded,
     NotificationType.gym => Icons.fitness_center_rounded,
     NotificationType.announcement => Icons.campaign_rounded,
+    NotificationType.social => Icons.people_rounded,
   };
 
   static Color _colorFor(NotificationType t) => switch (t) {
@@ -22,6 +23,7 @@ class NotificationTile extends StatelessWidget {
     NotificationType.badge => AppColors.neonTeal,
     NotificationType.gym => AppColors.neonOrange,
     NotificationType.announcement => const Color(0xFF7C83FD),
+    NotificationType.social => AppColors.neonOrange,
   };
 
   String _timeAgo(DateTime dt) {

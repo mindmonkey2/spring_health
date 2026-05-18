@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../models/post_model.dart';
 import '../models/comment_model.dart';
 import '../models/like_model.dart';
+import '../models/notification_model.dart';
 import 'gamification_service.dart';
+import 'in_app_notification_service.dart';
 
 class SocialService {
   static final SocialService _instance = SocialService._();
@@ -14,6 +17,7 @@ class SocialService {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
+  final Map<String, DateTime> _recentInteractions = {};
 
   Future<void> createSystemPost({
     required String memberAuthUid,
@@ -186,6 +190,29 @@ class SocialService {
       });
 
       await batch.commit();
+
+      // Social interaction notification logic
+      final postDoc = await postRef.get();
+      if (postDoc.exists) {
+        final postMemberAuthUid = postDoc.data()?['memberAuthUid'] as String?;
+        if (postMemberAuthUid != null && postMemberAuthUid != comment.memberAuthUid) {
+          final cacheKey = 'comment_${postId}_${comment.memberAuthUid}';
+          final lastInteraction = _recentInteractions[cacheKey];
+          if (lastInteraction == null || DateTime.now().difference(lastInteraction).inSeconds > 60) {
+            _recentInteractions[cacheKey] = DateTime.now();
+
+            final safeCommentText = comment.text.substring(0, min(60, comment.text.length));
+            final preview = comment.text.length > 60 ? '$safeCommentText...' : safeCommentText;
+
+            await InAppNotificationService().addNotificationForMember(
+              uid: postMemberAuthUid,
+              type: NotificationType.social,
+              title: '${comment.memberName} commented',
+              body: '${comment.memberName} commented: $preview',
+            );
+          }
+        }
+      }
     } catch (e) {
       rethrow;
     }
@@ -221,6 +248,8 @@ class SocialService {
 
       bool popularTriggered = false;
       String? postMemberId;
+      String? postMemberAuthUid;
+      bool likedInThisTx = false;
 
       await _firestore.runTransaction((transaction) async {
         final likeDoc = await transaction.get(likeRef);
@@ -243,10 +272,13 @@ class SocialService {
             'likeCount': FieldValue.increment(1)
           });
 
+          likedInThisTx = true;
+
           if (postDoc.exists) {
             final data = postDoc.data() ?? {};
             final currentLikeCount = data['likeCount'] as int? ?? 0;
             final popularXpAwarded = data['popularXpAwarded'] == true;
+            postMemberAuthUid = data['memberAuthUid'] as String?;
 
             if (currentLikeCount == 4 && !popularXpAwarded) {
               popularTriggered = true;
@@ -259,6 +291,22 @@ class SocialService {
 
       if (popularTriggered && postMemberId != null) {
         await GamificationService.instance.processEvent('post_popular', postMemberId!);
+      }
+
+      // Social interaction notification logic
+      if (likedInThisTx && postMemberAuthUid != null && postMemberAuthUid != memberAuthUid) {
+        final cacheKey = 'like_${postId}_$memberAuthUid';
+        final lastInteraction = _recentInteractions[cacheKey];
+        if (lastInteraction == null || DateTime.now().difference(lastInteraction).inSeconds > 60) {
+          _recentInteractions[cacheKey] = DateTime.now();
+
+          await InAppNotificationService().addNotificationForMember(
+            uid: postMemberAuthUid!,
+            type: NotificationType.social,
+            title: 'Someone liked your post',
+            body: 'Someone liked your post',
+          );
+        }
       }
     } catch (e) {
       rethrow;

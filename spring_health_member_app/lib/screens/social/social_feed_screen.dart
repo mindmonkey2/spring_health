@@ -79,6 +79,14 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
     }
   }
 
+  Future<void> _refreshFeed() async {
+    setState(() {
+      _feedStream = _showGlobalFeed
+          ? _socialService.streamGlobalFeed()
+          : _socialService.streamFeedByBranch(widget.branch);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -128,71 +136,114 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
           }
           if (snapshot.hasError) {
             return Center(
-              child: Text(
-                'Error loading feed',
-                style: AppTextStyles.bodyLarge.copyWith(color: AppColors.error),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Error loading feed',
+                    style: AppTextStyles.bodyLarge.copyWith(color: AppColors.error),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _refreshFeed,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.neonLime,
+                      foregroundColor: AppColors.backgroundBlack,
+                    ),
+                    child: const Text('Try Again'),
+                  ),
+                ],
               ),
             );
           }
 
           final posts = snapshot.data ?? [];
           if (posts.isEmpty) {
-            return Center(
-              child: Text(
-                'No posts yet. Be the first!',
-                style: AppTextStyles.bodyLarge.copyWith(color: AppColors.gray400),
+            return RefreshIndicator(
+              onRefresh: _refreshFeed,
+              color: AppColors.neonLime,
+              backgroundColor: AppColors.backgroundBlack,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.post_add,
+                            size: 64,
+                            color: AppColors.gray400,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No posts yet. Be the first!',
+                            style: AppTextStyles.bodyLarge.copyWith(color: AppColors.gray400),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           }
 
-          return ListView.builder(
-            itemCount: posts.length,
-            itemBuilder: (context, index) {
-              final post = posts[index];
-              return ValueListenableBuilder<bool>(
-                valueListenable: _getLikedNotifier(post),
-                builder: (context, isLiked, child) {
-                  return PostCardWidget(
-                    post: post,
-                    isLiked: isLiked,
-                    onHeaderTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => MemberWallScreen(
-                            memberId: post.memberId,
-                            currentMemberId: widget.memberId,
+          return RefreshIndicator(
+            onRefresh: _refreshFeed,
+            color: AppColors.neonLime,
+            backgroundColor: AppColors.backgroundBlack,
+            child: ListView.builder(
+              itemCount: posts.length,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemBuilder: (context, index) {
+                final post = posts[index];
+                return ValueListenableBuilder<bool>(
+                  valueListenable: _getLikedNotifier(post),
+                  builder: (context, isLiked, child) {
+                    return PostCardWidget(
+                      post: post,
+                      isLiked: isLiked,
+                      onHeaderTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => MemberWallScreen(
+                              memberId: post.memberId,
+                              currentMemberId: widget.memberId,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PostDetailScreen(
-                            postId: post.id,
-                            currentMemberId: widget.memberId,
+                        );
+                      },
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PostDetailScreen(
+                              postId: post.id,
+                              currentMemberId: widget.memberId,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                    onLikePressed: () => _handleLike(post),
-                    onCommentPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PostDetailScreen(
-                            postId: post.id,
-                            currentMemberId: widget.memberId,
+                        );
+                      },
+                      onLikePressed: () => _handleLike(post),
+                      onCommentPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PostDetailScreen(
+                              postId: post.id,
+                              currentMemberId: widget.memberId,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              );
-            },
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
           );
         },
       ),

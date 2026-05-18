@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -833,6 +835,50 @@ class _BodyMetricsScreenState extends State<BodyMetricsScreen>
                   ],
                 ),
               ),
+            if (m.photoUrl != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    m.photoUrl!,
+                    height: 200,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Container(
+                        height: 200,
+                        width: double.infinity,
+                        color: AppColors.backgroundBlack,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.neonLime,
+                            value: loadingProgress.expectedTotalBytes != null
+                                ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
+                                : null,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        height: 200,
+                        width: double.infinity,
+                        color: AppColors.backgroundBlack,
+                        child: const Center(
+                          child: Icon(
+                            Icons.broken_image_rounded,
+                            color: AppColors.gray400,
+                            size: 48,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1050,6 +1096,9 @@ class _AddMetricsBottomSheetState extends State<AddMetricsBottomSheet> {
   final _thighsCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
 
+  final _picker = ImagePicker();
+  File? _selectedImage;
+
   @override
   void initState() {
     super.initState();
@@ -1076,6 +1125,32 @@ class _AddMetricsBottomSheetState extends State<AddMetricsBottomSheet> {
     super.dispose();
   }
 
+  Future<void> _pickImage() async {
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80, // Compress slightly
+      );
+      if (picked != null) {
+        setState(() {
+          _selectedImage = File(picked.path);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to pick image')),
+        );
+      }
+    }
+  }
+
+  void _removeImage() {
+    setState(() {
+      _selectedImage = null;
+    });
+  }
+
   double? _parse(String s) =>
       s.trim().isEmpty ? null : double.tryParse(s.trim());
 
@@ -1098,6 +1173,7 @@ class _AddMetricsBottomSheetState extends State<AddMetricsBottomSheet> {
           notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
           recordedAt: _date,
         ),
+        imageFile: _selectedImage,
       );
       if (mounted) {
         Navigator.pop(context);
@@ -1352,6 +1428,75 @@ class _AddMetricsBottomSheetState extends State<AddMetricsBottomSheet> {
                           ],
                         ),
                       ],
+                      const SizedBox(height: 20),
+
+                      _sectionLabel('PROGRESS PHOTO (OPTIONAL)'),
+                      const SizedBox(height: 12),
+                      if (_selectedImage != null)
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.file(
+                                _selectedImage!,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: 200,
+                              ),
+                            ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: GestureDetector(
+                                onTap: _removeImage,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.backgroundBlack.withValues(alpha: 0.7),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        GestureDetector(
+                          onTap: _pickImage,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 30),
+                            decoration: BoxDecoration(
+                              color: AppColors.backgroundBlack,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.neonLime.withValues(alpha: 0.3),
+                                style: BorderStyle.solid,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.add_a_photo_rounded,
+                                  color: AppColors.neonLime.withValues(alpha: 0.5),
+                                  size: 32,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Add Progress Photo',
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    color: AppColors.neonLime,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 20),
 
                       _sectionLabel('NOTES (OPTIONAL)'),

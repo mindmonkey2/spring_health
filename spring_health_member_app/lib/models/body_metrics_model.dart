@@ -12,6 +12,7 @@ class BodyMetricsModel {
   final double? arms; // cm
   final double? thighs; // cm
   final String? notes;
+  final String? photoUrl;
   final DateTime recordedAt;
 
   BodyMetricsModel({
@@ -26,6 +27,7 @@ class BodyMetricsModel {
     this.arms,
     this.thighs,
     this.notes,
+    this.photoUrl,
     required this.recordedAt,
   });
 
@@ -61,6 +63,7 @@ class BodyMetricsModel {
       arms: map['arms'] != null ? (map['arms']).toDouble() : null,
       thighs: map['thighs'] != null ? (map['thighs']).toDouble() : null,
       notes: map['notes'],
+      photoUrl: map['photoUrl'],
       recordedAt: _toDateTime(map['recordedAt']),
     );
   }
@@ -87,6 +90,7 @@ class BodyMetricsModel {
       if (arms != null) 'arms': arms,
       if (thighs != null) 'thighs': thighs,
       if (notes != null && notes!.isNotEmpty) 'notes': notes,
+      'photoUrl': photoUrl,
       'recordedAt': Timestamp.fromDate(recordedAt),
     };
   }

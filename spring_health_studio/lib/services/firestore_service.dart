@@ -666,6 +666,22 @@ Future<void> replyToFeedback(
   });
 }
 
+Stream<List<TrainerFeedbackModel>> getFeedbackForMember(String memberId) {
+  return _firestore
+      .collection('trainerFeedback')
+      .where('memberId', isEqualTo: memberId)
+      .where('direction', isEqualTo: 'trainer_to_member')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((snap) => snap.docs
+          .map((doc) => TrainerFeedbackModel.fromMap(doc.data(), doc.id))
+          .toList());
+}
+
+Future<void> createTrainerNote(TrainerFeedbackModel note) async {
+  await _firestore.collection('trainerFeedback').add(note.toMap());
+}
+
 /// Update trainer profile fields selectively (e.g. photoUrl)
 Future<void> updateTrainerProfile(
     String trainerId, Map<String, dynamic> updates) async {

@@ -9,6 +9,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/trainer_model.dart';
 import '../../models/diet_plan_model.dart';
 import '../../services/trainer_service.dart';
+import 'trainer_notes_screen.dart';
 
 // ── Top-level colour / icon helpers ────────────────────────────────
 Color specColor(String spec) {
@@ -520,20 +521,15 @@ class _TrainerScreenState extends State<TrainerScreen>
           ),
         ),
         const SizedBox(width: 12),
-        // MESSAGE button — honest label, no misleading "SOON" chip
         Expanded(
           child: _actionBtn(
-            icon: Icons.message_rounded,
-            label: 'MESSAGE',
-            subLabel: 'Coming Soon',
-            color: AppColors.gray400,
-            isDisabled: true,
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Mail In-app messaging is planned for a future update!',
-                ),
-                behavior: SnackBarBehavior.floating,
+            icon: Icons.note_alt_rounded,
+            label: 'NOTES',
+            color: AppColors.neonOrange,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TrainerNotesScreen(memberId: widget.memberId),
               ),
             ),
           ),

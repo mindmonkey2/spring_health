@@ -14,6 +14,7 @@ import 'collect_dues_screen.dart';
 import 'rejoin_member_screen.dart';
 import 'member_fitness_tab.dart'; // NEW
 import '../trainer/trainer_plan_override_screen.dart'; // NEW
+import 'member_feedback_screen.dart'; // NEW
 import '../../../services/whatsapp_service.dart';
 import '../../../widgets/document_send_dialog.dart';
 import '../../../widgets/goal_set_sheet.dart';
@@ -100,6 +101,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen>
               _optionTile(Icons.link_rounded, 'Send Dues Link', AppColors.turquoise, 'dues_link',
                   subtitle: 'Initiate due payment online'),
             _optionTile(Icons.message_rounded,    'Send WhatsApp Reminder', AppColors.whatsApp, 'whatsapp'),
+            _optionTile(Icons.note_alt_rounded,   'Trainer Notes / Feedback', AppColors.primary, 'trainer_notes'),
             _optionTile(Icons.smart_toy_rounded,  'View AI Plan & Override', AppColors.primary, 'override_ai'),
             _optionTile(
               currentMember?.isArchived == true ? Icons.unarchive_rounded : Icons.archive_rounded,
@@ -139,6 +141,10 @@ class _MemberDetailScreenState extends State<MemberDetailScreen>
             memberId: currentMember!.id,
             memberName: currentMember!.name,
           ),
+        ));
+      case 'trainer_notes':
+        Navigator.push(context, MaterialPageRoute(
+          builder: (_) => MemberFeedbackScreen(member: currentMember!),
         ));
       case 'whatsapp':
         _showWhatsAppOptions();

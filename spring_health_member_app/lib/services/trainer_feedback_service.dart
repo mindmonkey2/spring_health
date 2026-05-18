@@ -5,12 +5,13 @@ import '../models/trainer_feedback_model.dart';
 class TrainerFeedbackService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  CollectionReference<Map<String, dynamic>> _feedbackRef(String trainerId) =>
-      _db.collection('trainers').doc(trainerId).collection('feedback');
+  CollectionReference<Map<String, dynamic>> get _feedbackRef =>
+      _db.collection('trainerFeedback');
 
-  /// Stream all feedback for a trainer (Studio side — real-time)
+  /// Stream all feedback for a trainer
   Stream<List<TrainerFeedbackModel>> streamFeedback(String trainerId) {
-    return _feedbackRef(trainerId)
+    return _feedbackRef
+        .where('trainerId', isEqualTo: trainerId)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
@@ -22,12 +23,27 @@ class TrainerFeedbackService {
 
   /// Fetch all feedback once (Member App side)
   Future<List<TrainerFeedbackModel>> getFeedback(String trainerId) async {
-    final snap = await _feedbackRef(
-      trainerId,
-    ).orderBy('createdAt', descending: true).get();
+    final snap = await _feedbackRef
+        .where('trainerId', isEqualTo: trainerId)
+        .orderBy('createdAt', descending: true)
+        .get();
     return snap.docs
         .map((d) => TrainerFeedbackModel.fromMap(d.data(), d.id))
         .toList();
+  }
+
+  /// Get feedback specific to a member (trainer-initiated notes)
+  Stream<List<TrainerFeedbackModel>> getFeedbackForMember(String memberId) {
+    return _feedbackRef
+        .where('memberId', isEqualTo: memberId)
+        .where('direction', isEqualTo: 'trainer_to_member')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => TrainerFeedbackModel.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   /// Submit new feedback from a member
@@ -43,14 +59,14 @@ class TrainerFeedbackService {
     final now = DateTime.now();
     final feedback = TrainerFeedbackModel(
       id: '',
+      trainerId: trainerId,
       memberId: memberId,
       memberName: memberName,
-      memberPhone: memberPhone,
-      workoutType: workoutType,
-      message: message,
-      rating: rating,
+      rating: rating.toDouble(),
+      comment: '[$workoutType] $message', // Map workoutType and message to comment
+      direction: 'member_to_trainer',
       createdAt: now,
     );
-    await _feedbackRef(trainerId).add(feedback.toMap());
+    await _feedbackRef.add(feedback.toMap());
   }
 }

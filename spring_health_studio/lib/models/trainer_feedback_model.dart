@@ -10,6 +10,7 @@ class TrainerFeedbackModel {
   final String? trainerReply;
   final DateTime createdAt;
   final DateTime? repliedAt;
+  final String direction;
 
   const TrainerFeedbackModel({
     required this.id,
@@ -21,6 +22,7 @@ class TrainerFeedbackModel {
     this.trainerReply,
     required this.createdAt,
     this.repliedAt,
+    this.direction = 'member_to_trainer',
   });
 
   factory TrainerFeedbackModel.fromMap(Map<String, dynamic> map, String id) {
@@ -32,13 +34,16 @@ class TrainerFeedbackModel {
       rating: (map['rating'] as num?)?.toDouble() ?? 0.0,
       comment: map['comment'] as String?,
       trainerReply: map['trainerReply'] as String?,
-      createdAt: map['createdAt'] != null
-      ? (map['createdAt'] as Timestamp).toDate()
-      : DateTime.now(),
-      repliedAt: map['repliedAt'] != null
-      ? (map['repliedAt'] as Timestamp).toDate()
-      : null,
+      createdAt: _toDateTime(map['createdAt']),
+      repliedAt: map['repliedAt'] != null ? _toDateTime(map['repliedAt']) : null,
+      direction: map['direction'] as String? ?? 'member_to_trainer',
     );
+  }
+
+  static DateTime _toDateTime(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return DateTime.now();
   }
 
   Map<String, dynamic> toMap() => {
@@ -50,6 +55,7 @@ class TrainerFeedbackModel {
     'trainerReply': trainerReply,
     'createdAt': Timestamp.fromDate(createdAt),
     'repliedAt': repliedAt != null ? Timestamp.fromDate(repliedAt!) : null,
+    'direction': direction,
   };
 
   bool get hasReply => trainerReply != null && trainerReply!.isNotEmpty;

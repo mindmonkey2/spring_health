@@ -9,11 +9,13 @@ import '../../widgets/member_card.dart';
 import '../members/member_ai_plan_screen.dart';
 import 'trainer_scan_screen.dart';
 
+
 class TrainerMemberDetailScreen extends StatefulWidget {
   final MemberModel member;
   final String trainerId;
   final String trainerName;
   final String trainerBranch;
+  final FirebaseFirestore? db;
 
   const TrainerMemberDetailScreen({
     super.key,
@@ -21,6 +23,7 @@ class TrainerMemberDetailScreen extends StatefulWidget {
     required this.trainerId,
     required this.trainerName,
     required this.trainerBranch,
+    this.db,
   });
 
   @override
@@ -540,8 +543,9 @@ class _TrainerMemberDetailScreenState extends State<TrainerMemberDetailScreen>
   }
 
   Widget _buildSessionsTab() {
+    final database = widget.db ?? FirebaseFirestore.instance;
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('members').doc(widget.member.id).get(),
+      future: database.collection('members').doc(widget.member.id).get(),
       builder: (context, memberDocSnap) {
         if (memberDocSnap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -554,7 +558,7 @@ class _TrainerMemberDetailScreenState extends State<TrainerMemberDetailScreen>
         final queryUid = memberAuthUid.isNotEmpty ? memberAuthUid : widget.member.id;
 
         return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
+          stream: database
               .collection('sessions')
               .where('memberAuthUid', isEqualTo: queryUid)
               .where('trainerId', isEqualTo: widget.trainerId)

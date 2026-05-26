@@ -68,7 +68,8 @@ class _TrainerWarmupScreenState extends State<TrainerWarmupScreen> {
         try {
           await TrainerAjaxService.analyzeAndGenerate(
             memberId: widget.member.id,
-            memberAuthUid: widget.member.id,
+            memberAuthUid: widget.member.id, // Known mapping issue out of scope
+            trainerId: widget.trainerId,
             sessionId: widget.sessionId,
           );
         } catch (e) {

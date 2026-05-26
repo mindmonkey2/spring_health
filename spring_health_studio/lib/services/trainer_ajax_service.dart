@@ -4,23 +4,25 @@ class TrainerAjaxService {
   static Future<void> analyzeAndGenerate({
     required String memberId,
     required String memberAuthUid,
+    required String trainerId,
     required String sessionId,
+    FirebaseFirestore? db,
   }) async {
-    final db = FirebaseFirestore.instance;
+    final database = db ?? FirebaseFirestore.instance;
     final nowTime = DateTime.now();
     final todayString = '${nowTime.year}-${nowTime.month.toString().padLeft(2, '0')}-${nowTime.day.toString().padLeft(2, '0')}';
 
     final queryResults = await Future.wait([
-      db.collection('workouts')
+      database.collection('workouts')
           .where('memberId', isEqualTo: memberId)
           .orderBy('date', descending: true)
           .limit(7)
           .get(),
-      db.collection('personalbests').doc(memberId).get(),
-      db.collection('healthProfiles').doc(memberId).get(),
-      db.collection('aiPlans').doc(memberAuthUid).collection('current').doc('current').get(),
-      db.collection('wearableSnapshots').doc(memberAuthUid).collection('daily').doc(todayString).get(),
-      db.collection('members').doc(memberId).get(),
+      database.collection('personalbests').doc(memberId).get(),
+      database.collection('healthProfiles').doc(memberAuthUid).get(),
+      database.collection('aiPlans').doc(memberAuthUid).collection('current').doc('current').get(),
+      database.collection('wearableSnapshots').doc(memberAuthUid).collection('daily').doc(todayString).get(),
+      database.collection('members').doc(memberId).get(),
     ]);
 
     final recentWorkouts = queryResults[0] as QuerySnapshot;
@@ -36,15 +38,15 @@ class TrainerAjaxService {
       final holdReasonText = healthInfo['holdReason'] as String? ?? '';
 
       if (isMedicalHold) {
-        await db.collection('sessions').doc(sessionId).set({
+        await database.collection('sessions').doc(sessionId).set({
           'status': 'medical_hold',
           'medicalHoldReason': holdReasonText,
           'aiSummary': 'Medical hold active — no workout generated. Consult member health profile.',
         }, SetOptions(merge: true));
-        return;
+        throw Exception('Medical hold active. Cannot generate session.');
       }
 
-      await db.collection('sessions').doc(sessionId).set({
+      await database.collection('sessions').doc(sessionId).set({
         'memberConditions': List<String>.from(healthInfo['conditions'] ?? []),
         'memberAllergies': List<String>.from(healthInfo['allergies'] ?? []),
       }, SetOptions(merge: true));
@@ -124,7 +126,7 @@ class TrainerAjaxService {
       }
     }
 
-    await db.collection('sessions').doc(sessionId).set({
+    await database.collection('sessions').doc(sessionId).set({
       'exercises': exercisesList,
       'status': 'planning',
       'aiSummary': 'Generated session focused on ${availableGroups.take(2).join(' and ')}.',
@@ -168,8 +170,8 @@ class TrainerAjaxService {
     return finalStretches;
   }
 
-  static Future<void> finalizeSession(String sessionId) async {
-    final database = FirebaseFirestore.instance;
+  static Future<void> finalizeSession(String sessionId, {FirebaseFirestore? db}) async {
+    final database = db ?? FirebaseFirestore.instance;
     final sessionRef = database.collection('sessions').doc(sessionId);
 
     // Initial read for session data

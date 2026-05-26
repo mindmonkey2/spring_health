@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 // Assuming member app colors (Neon Dark)
@@ -75,10 +76,12 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
           )
         ],
       ),
-      body: StreamBuilder<DocumentSnapshot>(
+      body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
-            .collection('trainingSessions')
-            .doc(widget.sessionId)
+            .collection('sessions')
+            .where(FieldPath.documentId, isEqualTo: widget.sessionId)
+            .where('memberAuthUid', isEqualTo: FirebaseAuth.instance.currentUser?.uid)
+            .limit(1)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -87,7 +90,7 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
             );
           }
 
-          if (!snapshot.hasData || !snapshot.data!.exists) {
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
             return const Center(
               child: Text(
                 'Session not found',
@@ -96,7 +99,7 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
             );
           }
 
-          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final data = snapshot.data!.docs.first.data() as Map<String, dynamic>;
           final status = data['status'] as String? ?? 'warmup';
 
           if (data['sessionStartTime'] != null && status != 'complete') {

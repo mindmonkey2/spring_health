@@ -276,8 +276,8 @@ service cloud.firestore {
     match /sessions/{sessionId} {
       allow read: if isAdmin() || isTrainer() || (isSignedIn() &&
           resource.data.memberAuthUid == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.memberAuthUid == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.memberAuthUid == request.auth.uid;
+      allow create: if isTrainer() || (isSignedIn() && request.resource.data.memberAuthUid == request.auth.uid);
+      allow update, delete: if isTrainer() || (isSignedIn() && resource.data.memberAuthUid == request.auth.uid);
     }
 
     // ── FITNESS DATA ───────────────────────────────────────
@@ -433,23 +433,6 @@ service cloud.firestore {
         (isSignedIn() && request.auth.uid == memberAuthUid);
       allow write: if isOwner() || isTrainer() ||
         (isSignedIn() && request.auth.uid == memberAuthUid);
-    }
-
-    match /trainingSessions/{sessionId} {
-      allow create: if isTrainer();
-      allow read, write: if isOwner();
-      allow read, write: if isTrainer() &&
-        'trainerId' in resource.data &&
-        resource.data.trainerId == request.auth.uid;
-      allow read: if isSignedIn() &&
-        'memberAuthUid' in resource.data &&
-        resource.data.memberAuthUid == request.auth.uid;
-      allow update: if isSignedIn() &&
-        'memberAuthUid' in resource.data &&
-        resource.data.memberAuthUid == request.auth.uid &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys()
-          .hasOnly(['exercises', 'activeExerciseIndex', 'sessionRpe']);
     }
 
     match /memberIntelligence/{memberAuthUid} {

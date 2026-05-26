@@ -540,91 +540,106 @@ class _TrainerMemberDetailScreenState extends State<TrainerMemberDetailScreen>
   }
 
   Widget _buildSessionsTab() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('trainingSessions')
-          .where('memberId', isEqualTo: widget.member.id)
-          .where('trainerId', isEqualTo: widget.trainerId)
-          .where('status', isEqualTo: 'complete')
-          .orderBy('date', descending: true)
-          .limit(20)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance.collection('members').doc(widget.member.id).get(),
+      builder: (context, memberDocSnap) {
+        if (memberDocSnap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
-        final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return const Center(child: Text('No sessions recorded yet.'));
-        }
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: docs.length,
-          separatorBuilder: (_, __) => const Divider(),
-          itemBuilder: (context, index) {
-            final data = docs[index].data() as Map<String, dynamic>;
-            final date = (data['date'] as Timestamp?)?.toDate() ?? DateTime.now();
-            final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(date);
-            final duration = data['totalDurationMinutes'] ?? 0;
-            final intensity = data['intensity'] ?? 'medium';
-            final rpe = data['rpe'] ?? 5;
-            final exercises = (data['exercises'] as List<dynamic>?) ?? [];
-            final notes = data['trainerNotes'] ?? '';
+        final memberAuthUid = memberDocSnap.data?.data() != null
+            ? ((memberDocSnap.data!.data() as Map<String, dynamic>)['uid'] as String? ?? '')
+            : '';
 
-            Color intensityColor = AppColors.warning;
-            if (intensity == 'low') intensityColor = AppColors.success;
-            if (intensity == 'high') intensityColor = AppColors.error;
+        final queryUid = memberAuthUid.isNotEmpty ? memberAuthUid : widget.member.id;
 
-            return Card(
-              elevation: 0,
-              color: Colors.transparent,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        return StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('sessions')
+              .where('memberAuthUid', isEqualTo: queryUid)
+              .where('trainerId', isEqualTo: widget.trainerId)
+              .where('status', isEqualTo: 'complete')
+              .orderBy('date', descending: true)
+              .limit(20)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(child: Text('Error: ${snapshot.error}'));
+            }
+            final docs = snapshot.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return const Center(child: Text('No sessions recorded yet.'));
+            }
+
+            return ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: docs.length,
+              separatorBuilder: (_, __) => const Divider(),
+              itemBuilder: (context, index) {
+                final data = docs[index].data() as Map<String, dynamic>;
+                final date = (data['date'] as Timestamp?)?.toDate() ?? DateTime.now();
+                final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(date);
+                final duration = data['totalDurationMinutes'] ?? 0;
+                final intensity = data['intensity'] ?? 'medium';
+                final rpe = data['rpe'] ?? 5;
+                final exercises = (data['exercises'] as List<dynamic>?) ?? [];
+                final notes = data['trainerNotes'] ?? '';
+
+                Color intensityColor = AppColors.warning;
+                if (intensity == 'low') intensityColor = AppColors.success;
+                if (intensity == 'high') intensityColor = AppColors.error;
+
+                return Card(
+                  elevation: 0,
+                  color: Colors.transparent,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('$formattedDate · $duration min',
+                      Row(
+                        children: [
+                          Text('$formattedDate · $duration min',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600, fontSize: 14)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          Chip(
+                            label: Text(intensity.toString().toUpperCase(),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10)),
+                            backgroundColor: intensityColor,
+                            padding: EdgeInsets.zero,
+                          ),
+                          Chip(
+                            label: Text('RPE $rpe/10',
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10)),
+                            backgroundColor: AppColors.primary,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text('${exercises.length} exercises',
+                          style: GoogleFonts.inter(fontSize: 13)),
+                      if (notes.isNotEmpty)
+                        Text(
+                          notes,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w600, fontSize: 14)),
+                              fontSize: 13, color: AppColors.textSecondary),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      Chip(
-                        label: Text(intensity.toString().toUpperCase(),
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 10)),
-                        backgroundColor: intensityColor,
-                        padding: EdgeInsets.zero,
-                      ),
-                      Chip(
-                        label: Text('RPE $rpe/10',
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 10)),
-                        backgroundColor: AppColors.primary,
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text('${exercises.length} exercises',
-                      style: GoogleFonts.inter(fontSize: 13)),
-                  if (notes.isNotEmpty)
-                    Text(
-                      notes,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                          fontSize: 13, color: AppColors.textSecondary),
-                    ),
-                ],
-              ),
+                );
+              },
             );
           },
         );

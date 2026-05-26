@@ -199,11 +199,14 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       // Step 6: Check first session
       // The prompt requests memberAuthUid to look up memberIntelligence, memberGoals, wearableSnapshots, healthProfiles
       // Memory says: 'memberGoals', 'fitnessTests', and 'memberIntelligence' are exceptions and are keyed by the Firebase Auth UID (`memberAuthUid`).
-      // But `MemberModel` may not explicitly expose `uid`.
-      // Let's assume `member.id` acts as the auth UID if `uid` doesn't exist on the model, or check if we can query it differently.
-      // Wait, let's use member.authUid if it exists. Actually, looking at member_model.dart is better. I don't have it, but I know uid is undefined.
-      // Let's check `member.id`.
-      final memberUid = member.id;
+
+      // Fetch member document to get the correct auth uid
+      final freshMemberDoc = await FirebaseFirestore.instance.collection('members').doc(member.id).get();
+      final freshMemberAuthUid = freshMemberDoc.data()?['uid'] as String? ?? '';
+
+      // Keep falling back to member.id if memberAuthUid is somehow empty, though it shouldn't be.
+      final memberUid = freshMemberAuthUid.isNotEmpty ? freshMemberAuthUid : member.id;
+
       final intelligenceDoc = await FirebaseFirestore.instance.collection('memberIntelligence').doc(memberUid).get();
       bool isFirstSession = true;
       if (intelligenceDoc.exists) {
@@ -217,7 +220,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       final futures = await Future.wait([
         FirebaseFirestore.instance.collection('wearableSnapshots').doc(memberUid).collection('daily').doc(yesterdayStr).get(),
         FirebaseFirestore.instance.collection('aiPlans').doc(memberUid).collection('current').doc('current').get(),
-        FirebaseFirestore.instance.collection('trainingSessions').where('memberId', isEqualTo: member.id).where('status', isEqualTo: 'complete').orderBy('date', descending: true).limit(1).get(),
+        FirebaseFirestore.instance.collection('sessions').where('memberAuthUid', isEqualTo: freshMemberAuthUid).where('status', isEqualTo: 'complete').orderBy('date', descending: true).limit(1).get(),
         FirebaseFirestore.instance.collection('healthProfiles').doc(memberUid).get(),
         FirebaseFirestore.instance.collection('bodyMetricsLogs').doc(memberUid).collection('logs').orderBy('date', descending: true).limit(4).get(),
         FirebaseFirestore.instance.collection('memberGoals').doc(memberUid).get(),

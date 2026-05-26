@@ -16,8 +16,9 @@ class AppColors {
 
 class MemberSessionScreen extends StatefulWidget {
   final String sessionId;
+  final FirebaseFirestore? db;
 
-  const MemberSessionScreen({super.key, required this.sessionId});
+  const MemberSessionScreen({super.key, required this.sessionId, this.db});
 
   @override
   State<MemberSessionScreen> createState() => _MemberSessionScreenState();
@@ -77,7 +78,7 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
         ],
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
+        stream: (widget.db ?? FirebaseFirestore.instance)
             .collection('sessions')
             .where(FieldPath.documentId, isEqualTo: widget.sessionId)
             .where('memberAuthUid', isEqualTo: FirebaseAuth.instance.currentUser?.uid)

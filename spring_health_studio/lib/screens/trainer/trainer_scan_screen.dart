@@ -14,12 +14,14 @@ class TrainerScanScreen extends StatefulWidget {
   final String trainerId;
   final String trainerBranch;
   final String? prefilledMemberId;
+  final FirebaseFirestore? db;
 
   const TrainerScanScreen({
     super.key,
     required this.trainerId,
     required this.trainerBranch,
     this.prefilledMemberId,
+    this.db,
   });
 
   @override
@@ -27,7 +29,7 @@ class TrainerScanScreen extends StatefulWidget {
 }
 
 class _TrainerScanScreenState extends State<TrainerScanScreen> {
-  final _firestoreService = FirestoreService();
+  late final FirestoreService _firestoreService;
   final _scannerController = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
     facing: CameraFacing.back,
@@ -43,6 +45,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
   @override
   void initState() {
     super.initState();
+    _firestoreService = FirestoreService(db: widget.db);
     if (widget.prefilledMemberId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _handleQRCode('SPRING_${widget.prefilledMemberId}');
@@ -82,6 +85,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
   }
 
   Future<void> _handleQRCode(String qrData) async {
+    final db = widget.db ?? FirebaseFirestore.instance;
     if (_isProcessing) return;
 
     await _scannerController.stop();
@@ -140,7 +144,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       }
 
       // Step 4.5: Create Session
-      final memberDoc = await FirebaseFirestore.instance.collection('members').doc(member.id).get();
+      final memberDoc = await db.collection('members').doc(member.id).get();
       final memberAuthUid = memberDoc.data()?['uid'] as String? ?? '';
 
       if (memberAuthUid.isEmpty) {
@@ -160,7 +164,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
         return;
       }
 
-      final trainerDoc = await FirebaseFirestore.instance.collection('users').doc(trainerUid).get();
+      final trainerDoc = await db.collection('users').doc(trainerUid).get();
       final trainerName = trainerDoc.data()?['name'] as String? ?? 'Trainer';
 
       String sessionId;
@@ -201,13 +205,13 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       // Memory says: 'memberGoals', 'fitnessTests', and 'memberIntelligence' are exceptions and are keyed by the Firebase Auth UID (`memberAuthUid`).
 
       // Fetch member document to get the correct auth uid
-      final freshMemberDoc = await FirebaseFirestore.instance.collection('members').doc(member.id).get();
+      final freshMemberDoc = await db.collection('members').doc(member.id).get();
       final freshMemberAuthUid = freshMemberDoc.data()?['uid'] as String? ?? '';
 
       // Keep falling back to member.id if memberAuthUid is somehow empty, though it shouldn't be.
       final memberUid = freshMemberAuthUid.isNotEmpty ? freshMemberAuthUid : member.id;
 
-      final intelligenceDoc = await FirebaseFirestore.instance.collection('memberIntelligence').doc(memberUid).get();
+      final intelligenceDoc = await db.collection('memberIntelligence').doc(memberUid).get();
       bool isFirstSession = true;
       if (intelligenceDoc.exists) {
         final totalSessions = intelligenceDoc.data()?['totalSessionsLogged'] ?? 0;
@@ -218,14 +222,14 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       final String yesterdayStr = "${DateTime.now().subtract(const Duration(days: 1)).year.toString().padLeft(4, '0')}-${DateTime.now().subtract(const Duration(days: 1)).month.toString().padLeft(2, '0')}-${DateTime.now().subtract(const Duration(days: 1)).day.toString().padLeft(2, '0')}";
 
       final futures = await Future.wait([
-        FirebaseFirestore.instance.collection('wearableSnapshots').doc(memberUid).collection('daily').doc(yesterdayStr).get(),
-        FirebaseFirestore.instance.collection('aiPlans').doc(memberUid).collection('current').doc('current').get(),
-        FirebaseFirestore.instance.collection('sessions').where('memberAuthUid', isEqualTo: freshMemberAuthUid).where('status', isEqualTo: 'complete').orderBy('date', descending: true).limit(1).get(),
-        FirebaseFirestore.instance.collection('healthProfiles').doc(memberUid).get(),
-        FirebaseFirestore.instance.collection('bodyMetricsLogs').doc(memberUid).collection('logs').orderBy('date', descending: true).limit(4).get(),
-        FirebaseFirestore.instance.collection('memberGoals').doc(memberUid).get(),
+        db.collection('wearableSnapshots').doc(memberUid).collection('daily').doc(yesterdayStr).get(),
+        db.collection('aiPlans').doc(memberUid).collection('current').doc('current').get(),
+        db.collection('sessions').where('memberAuthUid', isEqualTo: freshMemberAuthUid).where('status', isEqualTo: 'complete').orderBy('date', descending: true).limit(1).get(),
+        db.collection('healthProfiles').doc(memberUid).get(),
+        db.collection('bodyMetricsLogs').doc(memberUid).collection('logs').orderBy('date', descending: true).limit(4).get(),
+        db.collection('memberGoals').doc(memberUid).get(),
         Future.value(intelligenceDoc),
-        FirebaseFirestore.instance.collection('gymEquipment').doc(member.branch).get(),
+        db.collection('gymEquipment').doc(member.branch).get(),
       ]);
 
       final snapDoc = futures[0] as DocumentSnapshot;

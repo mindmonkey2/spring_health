@@ -10,7 +10,8 @@ import 'package:spring_health_member/services/firebase_auth_service.dart';
 class LiveSessionScreen extends StatefulWidget {
   final String sessionId;
   final String memberId;
-  const LiveSessionScreen({super.key, required this.sessionId, required this.memberId});
+  final FirebaseFirestore? db;
+  const LiveSessionScreen({super.key, required this.sessionId, required this.memberId, this.db});
 
   @override
   State<LiveSessionScreen> createState() => _LiveSessionScreenState();
@@ -24,7 +25,7 @@ class _LiveSessionScreenState extends State<LiveSessionScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundBlack,
       body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
+        stream: (widget.db ?? FirebaseFirestore.instance)
             .collection('sessions')
             .doc(widget.sessionId)
             .snapshots(),

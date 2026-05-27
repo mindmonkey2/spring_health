@@ -12,12 +12,14 @@ class TrainerWarmupScreen extends StatefulWidget {
   final String sessionId;
   final MemberModel member;
   final String trainerId;
+  final String memberAuthUid;
 
   const TrainerWarmupScreen({
     super.key,
     required this.sessionId,
     required this.member,
     required this.trainerId,
+    required this.memberAuthUid,
   });
 
   @override
@@ -68,7 +70,7 @@ class _TrainerWarmupScreenState extends State<TrainerWarmupScreen> {
         try {
           await TrainerAjaxService.analyzeAndGenerate(
             memberId: widget.member.id,
-            memberAuthUid: widget.member.id, // Known mapping issue out of scope
+            memberAuthUid: widget.memberAuthUid, // memberAuthUid is Firebase Auth UID, NOT Firestore doc ID
             trainerId: widget.trainerId,
             sessionId: widget.sessionId,
           );

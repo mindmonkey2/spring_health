@@ -337,6 +337,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
 
       Map<String, dynamic> sessionData = {
          'sessionId': sessionId,
+         'memberAuthUid': memberAuthUid,
          'readinessScore': score,
          'wearableData': snapData,
          'lastSessionData': lastSessionData,

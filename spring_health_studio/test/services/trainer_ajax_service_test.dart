@@ -2,10 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:spring_health_studio/services/trainer_ajax_service.dart';
+import 'package:mocktail/mocktail.dart';
+
+class MockGenerativeModelWrapper extends Mock implements GenerativeModelWrapper {}
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(const Iterable<dynamic>.empty());
+  });
+
   group('TrainerAjaxService AjAX Regression Suite', () {
     late FakeFirebaseFirestore fakeFirestore;
+    late MockGenerativeModelWrapper mockWrapper;
     const String memberId = 'member_123';
     const String memberAuthUid = 'auth_123';
     const String trainerId = 'trainer_123';
@@ -13,6 +21,9 @@ void main() {
 
     setUp(() {
       fakeFirestore = FakeFirebaseFirestore();
+      mockWrapper = MockGenerativeModelWrapper();
+      when(() => mockWrapper.generateContent(any()))
+          .thenThrow(Exception('test: no real AI in unit tests'));
     });
 
     test('A1-A5: analyzeAndGenerate queries collections using memberAuthUid', () async {
@@ -25,6 +36,9 @@ void main() {
 
       await TrainerAjaxService.analyzeAndGenerate(
         db: fakeFirestore,
+        modelWrapper: mockWrapper,
+
+
         memberId: memberId,
         memberAuthUid: memberAuthUid,
         trainerId: trainerId,
@@ -44,6 +58,7 @@ void main() {
 
       await TrainerAjaxService.analyzeAndGenerate(
         db: fakeFirestore,
+        modelWrapper: mockWrapper,
         memberId: memberId,
         memberAuthUid: memberAuthUid,
         trainerId: trainerId,
@@ -90,25 +105,25 @@ void main() {
       expect(workoutsSnapAfter.docs.length, 1);
     });
 
-    test('A10: Medical hold prevents generation', () async {
+    test('A10: Medical hold generates mobility/breathwork session instead of exception', () async {
       await fakeFirestore.collection('members').doc(memberId).set({'uid': memberAuthUid});
       await fakeFirestore.collection('healthProfiles').doc(memberAuthUid).set({'medicalHold': true});
 
-      try {
-        await TrainerAjaxService.analyzeAndGenerate(
-          db: fakeFirestore,
-          memberId: memberId,
-          memberAuthUid: memberAuthUid,
-          trainerId: trainerId,
-          sessionId: sessionId,
-        );
-      } catch (e) {
-        expect(e.toString(), contains('Medical hold active. Cannot generate session.'));
-      }
+      await TrainerAjaxService.analyzeAndGenerate(
+        db: fakeFirestore,
+        modelWrapper: mockWrapper,
+
+        memberId: memberId,
+        memberAuthUid: memberAuthUid,
+        trainerId: trainerId,
+        sessionId: sessionId,
+      );
 
       final sessionDoc = await fakeFirestore.collection('sessions').doc(sessionId).get();
       expect(sessionDoc.exists, true);
-      expect(sessionDoc.data()!['status'], 'medical_hold');
+      final data = sessionDoc.data()!;
+      expect(data['status'], 'medical_hold');
+      expect((data['exercises'] as List).isNotEmpty, true);
     });
   });
 }

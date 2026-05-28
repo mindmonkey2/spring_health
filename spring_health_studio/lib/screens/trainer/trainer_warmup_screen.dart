@@ -70,7 +70,7 @@ class _TrainerWarmupScreenState extends State<TrainerWarmupScreen> {
         try {
           await TrainerAjaxService.analyzeAndGenerate(
             memberId: widget.member.id,
-            memberAuthUid: widget.memberAuthUid, // memberAuthUid is Firebase Auth UID, NOT Firestore doc ID
+            memberAuthUid: widget.memberAuthUid,
             trainerId: widget.trainerId,
             sessionId: widget.sessionId,
           );

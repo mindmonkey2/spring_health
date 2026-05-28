@@ -111,12 +111,16 @@ class _FlexibilityAssessmentScreenState
       final notes = _notesController.text.trim();
 
       final db = FirebaseFirestore.instance;
+
+      final memberDoc = await db.collection('members').doc(widget.member.id).get();
+      final memberAuthUid = memberDoc.data()?['uid'] as String? ?? widget.member.id;
+
       final autoId = db.collection('fitnessTests').doc().id;
       final timestamp = Timestamp.now();
 
       await db
           .collection('fitnessTests')
-          .doc(widget.member.id)
+          .doc(memberAuthUid)
           .collection('tests')
           .doc(autoId)
           .set({
@@ -129,7 +133,7 @@ class _FlexibilityAssessmentScreenState
         'notes': notes,
       });
 
-      await db.collection('memberIntelligence').doc(widget.member.id).set({
+      await db.collection('memberIntelligence').doc(memberAuthUid).set({
         'latestFlexibilityScore': overallScore,
         'tightAreas': tightAreas,
         'updatedAt': timestamp,

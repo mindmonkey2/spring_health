@@ -151,13 +151,13 @@ class _LiveSessionScreenState extends State<LiveSessionScreen> {
           ),
           const SizedBox(height: 32),
           Text(
-            'AjAX is building your workout...',
+            'Trainer is preparing your session...',
             style: AppTextStyles.heading3.copyWith(color: AppColors.white),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            'Your trainer is reviewing the plan',
+            'Get ready to start!',
             style: AppTextStyles.bodyMedium.copyWith(color: AppColors.gray400),
           ),
         ],

@@ -208,7 +208,7 @@ class _TrainerScanScreenState extends State<TrainerScanScreen> {
       final freshMemberDoc = await db.collection('members').doc(member.id).get();
       final freshMemberAuthUid = freshMemberDoc.data()?['uid'] as String? ?? '';
 
-      // Keep falling back to member.id if memberAuthUid is somehow empty, though it shouldn't be.
+      // Fallback to member.id if memberAuthUid is empty.
       final memberUid = freshMemberAuthUid.isNotEmpty ? freshMemberAuthUid : member.id;
 
       final intelligenceDoc = await db.collection('memberIntelligence').doc(memberUid).get();

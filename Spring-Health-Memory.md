@@ -472,46 +472,40 @@ returns `{'id': doc.id, ...data}` — the `id` is the Firestore document ID.
     ValueNotifier<String> _countdown — Timer.periodic every 1s, only
     _countdown.value updated — no setState on timer tick.
 
-77. Thread 13_2 — Firestore schema (Thread 13_2):
-    4 new collections added to studio app:
-    memberGoals/{memberAuthUid}, trainingSessions/{sessionId},
+77. Thread 13_2 & Thread 18 — Firestore schema & AjAX alignment:
+    New collections added/aligned in both apps:
+    memberGoals/{memberAuthUid}, sessions/{sessionId},
     memberIntelligence/{memberAuthUid}, gymEquipment/{branch}.
-    4 new models: MemberGoalModel, TrainingSessionModel,
-    MemberIntelligenceModel, GymEquipmentModel.
+    (Note: `trainingSessions` is deprecated and fully replaced by `sessions`).
     All use fromMap(data, id) pattern. No fromFirestore.
-    firebase_ai: ^2.2.0 added to studio pubspec only.
-    Firestore rules deployed for all 4 collections.
+    Firestore rules deployed for all collections.
 
-78. MemberModel has no auth UID field (Thread 13_2):
+78. MemberModel has no auth UID field (Thread 13_2 / Thread 18):
     MemberModel.id = Firestore document ID only.
     No uid, userId, authUid, firebaseUid field exists.
-    Auth UID is stored in trainingSessions.memberAuthUid.
+    Auth UID is strictly threaded using `memberAuthUid`.
     All writes to memberGoals, memberIntelligence,
-    notifications, workouts must use
+    notifications, workouts, and sessions must use
     sessionData['memberAuthUid'] — not member.id.
 
-79. Thread 13_2 — AjAX trainer loop complete:
+79. Thread 13_2 & Thread 18 — AjAX trainer loop complete:
     Studio app received full trainer session flow:
     FlexibilityAssessmentScreen (7-test, first session only),
     TrainerScanScreen (QR + attendance + parallel data fetch
     + readiness score computed locally, default 70, clamp 0-100),
     TrainerReadinessScreen (4 info cards + trainer input form
-    + gymEquipment chips + session doc create),
-    TrainerAjaxService (firebase_ai Gemini 2.0 Flash,
-    responseMimeType json, temperature 0.4),
+    + gymEquipment chips + session doc create in `sessions`),
+    TrainerAjaxService uses Gemini `gemini-2.5-flash-preview-04-17`
+    (responseMimeType: json, temperature: 0.4) with robust test fallbacks,
     TrainerWarmupScreen (ValueNotifier countdown, 3 plan cards,
     AjAX recommended badge by readiness score),
     TrainerSessionScreen (ValueNotifier elapsed timer,
     transaction-based set logging, end session writes to
     workouts + memberIntelligence + memberGoals + notifications).
-    Member app: MemberSessionScreen (Neon Dark, StreamBuilder
-    on trainingSessions, goal insight card, log set bottom sheet,
-    nutrition card on complete).
-    Equipment Manager: OwnerDashboard quick action,
-    gymEquipment Firestore read/write with merge.
-    Member Goal: MemberGoalScreen 4-step flow,
-    home screen goal progress card, trainer dashboard chips,
-    shared GoalSetSheet widget.
+    Member app: `LiveSessionScreen` (Neon Dark, StreamBuilder
+    on `sessions`, live workout tracking).
+    The old disconnected `MemberSessionScreen` was completely removed.
+    Robust regression suite deployed (A1-A10, B11-B16, C17-C20, D21-D22, E23-E24).
     flutter analyze 0 issues both apps.
 80. Razorpay Integration — In-app renewals via Member App, verified
     by secure webhook in backend to prevent client-side finalization fraud.
@@ -857,7 +851,7 @@ Planned features: member list by branch, attendance marking, workout assignment,
 **25. MemberModel.id is Firestore doc ID not auth UID.**
 - Never use member.uid or member.userId — field does not exist.
 - Auth UID for Firestore writes comes from
-  trainingSessions.memberAuthUid (in session screens) or
+  sessions.memberAuthUid (in session screens) or
   from the QR scan fetch (in scan screen).
 
 **26. Secure gamification and member-owned collections via `isMemberOwner(memberId)`.**

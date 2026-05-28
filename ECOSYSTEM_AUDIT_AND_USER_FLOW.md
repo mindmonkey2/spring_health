@@ -97,6 +97,14 @@ The high-level business purpose is to provide a seamless, integrated digital exp
 - **Member-facing result:** Views trainer notes in their profile/dashboard.
 - **Status marker:** [PENDING] (Basic structure exists, dedicated chat/feedback features incomplete)
 
+### AjAX live session flow
+- **Trigger:** Trainer scans member QR code to start a live session.
+- **Main steps:** `TrainerScanScreen` fetches member data -> `TrainerReadinessScreen` (or `FlexibilityAssessmentScreen` for first session) collects readiness -> `TrainerWarmupScreen` (AjAX Gemini generation) -> `TrainerSessionScreen` -> Member views live state on `LiveSessionScreen`.
+- **Firestore collections touched:** `sessions`, `workouts`, `memberGoals`, `memberIntelligence`
+- **Ownership rule:** `sessions` collection is authoritative. Both Studio and Member apps thread the member's Firebase Auth UID (`memberAuthUid`) to write/read session data.
+- **Member-facing result:** Sees real-time trainer guidance and live workout progression via `LiveSessionScreen`.
+- **Status marker:** [COMPLETED] (Thread 18 finished)
+
 
 ## 5. Feature register by app
 

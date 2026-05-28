@@ -136,6 +136,7 @@ class _TrainerReadinessScreenState extends State<TrainerReadinessScreen> {
           sessionId: widget.sessionId,
           member: widget.member,
           trainerId: widget.trainerId,
+          memberAuthUid: widget.sessionData['memberAuthUid'] as String? ?? widget.member.id,
         ),
       ),
     );

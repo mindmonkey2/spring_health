@@ -1,4 +1,21 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:flutter/foundation.dart';
+
+abstract interface class GenerativeModelWrapper {
+  Future<GenerateContentResponse> generateContent(Iterable<Content> content);
+}
+
+class FirebaseGenerativeModelWrapper implements GenerativeModelWrapper {
+  final GenerativeModel _model;
+  FirebaseGenerativeModelWrapper(this._model);
+
+  @override
+  Future<GenerateContentResponse> generateContent(Iterable<Content> content) {
+    return _model.generateContent(content);
+  }
+}
 
 class TrainerAjaxService {
   static Future<void> analyzeAndGenerate({
@@ -7,6 +24,7 @@ class TrainerAjaxService {
     required String trainerId,
     required String sessionId,
     FirebaseFirestore? db,
+    GenerativeModelWrapper? modelWrapper,
   }) async {
     final database = db ?? FirebaseFirestore.instance;
     final nowTime = DateTime.now();
@@ -32,19 +50,13 @@ class TrainerAjaxService {
     final wearableDoc = queryResults[4] as DocumentSnapshot;
     final memberDoc = queryResults[5] as DocumentSnapshot;
 
+    bool isMedicalHold = false;
+    String holdReasonText = '';
+
     if (healthDoc.exists) {
       final healthInfo = healthDoc.data() as Map<String, dynamic>? ?? {};
-      final isMedicalHold = healthInfo['medicalHold'] as bool? ?? false;
-      final holdReasonText = healthInfo['holdReason'] as String? ?? '';
-
-      if (isMedicalHold) {
-        await database.collection('sessions').doc(sessionId).set({
-          'status': 'medical_hold',
-          'medicalHoldReason': holdReasonText,
-          'aiSummary': 'Medical hold active — no workout generated. Consult member health profile.',
-        }, SetOptions(merge: true));
-        throw Exception('Medical hold active. Cannot generate session.');
-      }
+      isMedicalHold = healthInfo['medicalHold'] as bool? ?? false;
+      holdReasonText = healthInfo['holdReason'] as String? ?? '';
 
       await database.collection('sessions').doc(sessionId).set({
         'memberConditions': List<String>.from(healthInfo['conditions'] ?? []),
@@ -55,6 +67,18 @@ class TrainerAjaxService {
     final memberInfo = memberDoc.data() as Map<String, dynamic>? ?? {};
     final isPremium = ((memberInfo['category'] as String?)?.toLowerCase() ?? 'standard') == 'premium';
     final totalExercises = isPremium ? 6 : 4;
+
+    final branch = memberInfo['branch'] as String? ?? 'main';
+    final equipmentDoc = await database.collection('gymEquipment').doc(branch).get();
+    final gymEquipment = equipmentDoc.data() ?? {};
+
+    final lastSessionQuery = await database.collection('sessions')
+        .where('memberAuthUid', isEqualTo: memberAuthUid)
+        .where('status', isEqualTo: 'complete')
+        .orderBy('date', descending: true)
+        .limit(1)
+        .get();
+    final lastSessionExercises = lastSessionQuery.docs.isNotEmpty ? lastSessionQuery.docs.first.data()['exercises'] : [];
 
     List<String> musclesToAvoid = [];
     if (recentWorkouts.docs.isNotEmpty) {
@@ -74,47 +98,6 @@ class TrainerAjaxService {
     if (availableGroups.isEmpty) availableGroups.addAll(allMuscleGroups);
 
     final pbInfo = pbDoc.data() as Map<String, dynamic>? ?? {};
-    List<Map<String, dynamic>> exercisesList = [];
-
-    final compoundList = ['Squat', 'Deadlift', 'Bench Press', 'Barbell Row'];
-    final chosenCompound = compoundList[nowTime.microsecond % compoundList.length];
-
-    double weightForCompound = 20.0;
-    if (pbInfo.containsKey(chosenCompound)) {
-      weightForCompound = ((pbInfo[chosenCompound]['weightKg'] as num?)?.toDouble() ?? 20.0) * 0.85;
-    }
-
-    exercisesList.add({
-      'exerciseName': chosenCompound,
-      'sets': (4 - reduceSets > 0) ? 4 - reduceSets : 1,
-      'reps': 8,
-      'weightKg': weightForCompound,
-      'targetMuscles': _getMusclesForCompound(chosenCompound),
-      'status': 'active',
-      'completedSets': 0,
-      'trainerNote': (recovery < 40) ? 'Lighter session due to low recovery.' : '',
-    });
-
-    for (int idx = 1; idx < totalExercises; idx++) {
-      final targetMuscle = availableGroups[idx % availableGroups.length];
-      final exName = _getExerciseForMuscle(targetMuscle, idx);
-
-      double exWeight = 10.0;
-      if (pbInfo.containsKey(exName)) {
-        exWeight = ((pbInfo[exName]['weightKg'] as num?)?.toDouble() ?? 10.0) * 0.85;
-      }
-
-      exercisesList.add({
-        'exerciseName': exName,
-        'sets': (3 - reduceSets > 0) ? 3 - reduceSets : 1,
-        'reps': 10,
-        'weightKg': exWeight,
-        'targetMuscles': [targetMuscle],
-        'status': 'pending',
-        'completedSets': 0,
-        'trainerNote': '',
-      });
-    }
 
     String upcomingFocus = availableGroups.last;
     if (musclesToAvoid.isNotEmpty) upcomingFocus = musclesToAvoid.first;
@@ -123,13 +106,142 @@ class TrainerAjaxService {
       if (aiInfo != null && aiInfo.containsKey('currentFocus')) {
         final f = aiInfo['currentFocus'] as String;
         if (f.isNotEmpty) upcomingFocus = f;
+      } else if (aiInfo != null && aiInfo.containsKey('weeklyGoal')) {
+        final f = aiInfo['weeklyGoal'] as String;
+        if (f.isNotEmpty) upcomingFocus = f;
+      }
+    }
+
+    List<Map<String, dynamic>> exercisesList = [];
+    String aiSummary = 'Generated session focused on ${availableGroups.take(2).join(' and ')}.';
+
+    final model = modelWrapper ?? FirebaseGenerativeModelWrapper(
+      FirebaseAI.googleAI().generativeModel(
+        model: 'gemini-2.5-flash-preview-04-17',
+        generationConfig: GenerationConfig(
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+        ),
+      ),
+    );
+
+    final prompt = '''
+Generate a trainer session plan for this member.
+Readiness Score (recovery): $recovery
+Member Auth UID: $memberAuthUid
+Upcoming Focus: $upcomingFocus
+Last Session Exercises: ${jsonEncode(lastSessionExercises)}
+Personal Bests: ${jsonEncode(pbInfo)}
+Available Gym Equipment: ${jsonEncode(gymEquipment)}
+Medical Hold Active: $isMedicalHold
+
+${isMedicalHold ? "CRITICAL: Medical hold is true. Skip ALL resistance exercises. Generate mobility and breathwork exercises only." : "Generate a standard resistance training session."}
+
+Output MUST be a JSON list of exercise objects exactly matching this schema:
+[
+  {
+    "exerciseName": "String",
+    "sets": int,
+    "reps": int,
+    "weightKg": double (0.0 if bodyweight),
+    "notes": "String (optional coaching cue)"
+  }
+]
+''';
+
+    try {
+      final response = await model.generateContent([Content.text(prompt)]);
+      final jsonString = response.text ?? '';
+      final parsedList = jsonDecode(jsonString) as List<dynamic>;
+
+      for (int i = 0; i < parsedList.length; i++) {
+        final ex = parsedList[i] as Map<String, dynamic>;
+        exercisesList.add({
+          'exerciseName': ex['exerciseName'] ?? 'Unknown Exercise',
+          'sets': ex['sets'] ?? 3,
+          'reps': ex['reps'] ?? 10,
+          'weightKg': (ex['weightKg'] as num?)?.toDouble() ?? 0.0,
+          'targetMuscles': [],
+          'status': i == 0 ? 'active' : 'pending',
+          'completedSets': 0,
+          'trainerNote': ex['notes'] ?? '',
+        });
+      }
+      aiSummary = 'AI Generated session. ${isMedicalHold ? "Mobility focused due to medical hold." : ""}';
+    } catch (e) {
+      debugPrint('Gemini failed: $e');
+      exercisesList.clear();
+
+      if (isMedicalHold) {
+        // Fallback for medical hold using deterministic list directly, no external function call
+        final stretches = [
+          { 'exerciseName': 'Standing Forward Fold', 'durationSeconds': 40, 'targetMuscle': 'full body' },
+          { 'exerciseName': 'Child\'s Pose', 'durationSeconds': 40, 'targetMuscle': 'back' },
+          { 'exerciseName': 'Hip Flexor Stretch', 'durationSeconds': 35, 'targetMuscle': 'hip flexors' },
+        ];
+        for (int i = 0; i < stretches.length; i++) {
+          final st = stretches[i];
+          exercisesList.add({
+            'exerciseName': st['exerciseName'],
+            'sets': 1,
+            'reps': st['durationSeconds'] ?? 30,
+            'weightKg': 0.0,
+            'targetMuscles': [st['targetMuscle'] ?? 'full body'],
+            'status': i == 0 ? 'active' : 'pending',
+            'completedSets': 0,
+            'trainerNote': 'Medical hold mobility substitute',
+          });
+        }
+        aiSummary = 'Medical hold active — fallback mobility workout generated.';
+      } else {
+        final compoundList = ['Squat', 'Deadlift', 'Bench Press', 'Barbell Row'];
+        final chosenCompound = compoundList[nowTime.microsecond % compoundList.length];
+
+        double weightForCompound = 20.0;
+        if (pbInfo.containsKey(chosenCompound)) {
+          weightForCompound = ((pbInfo[chosenCompound]['weightKg'] as num?)?.toDouble() ?? 20.0) * 0.85;
+        }
+
+        exercisesList.add({
+          'exerciseName': chosenCompound,
+          'sets': (4 - reduceSets > 0) ? 4 - reduceSets : 1,
+          'reps': 8,
+          'weightKg': weightForCompound,
+          'targetMuscles': _getMusclesForCompound(chosenCompound),
+          'status': 'active',
+          'completedSets': 0,
+          'trainerNote': (recovery < 40) ? 'Lighter session due to low recovery.' : '',
+        });
+
+        for (int idx = 1; idx < totalExercises; idx++) {
+          final targetMuscle = availableGroups[idx % availableGroups.length];
+          final exName = _getExerciseForMuscle(targetMuscle, idx);
+
+          double exWeight = 10.0;
+          if (pbInfo.containsKey(exName)) {
+            exWeight = ((pbInfo[exName]['weightKg'] as num?)?.toDouble() ?? 10.0) * 0.85;
+          }
+
+          exercisesList.add({
+            'exerciseName': exName,
+            'sets': (3 - reduceSets > 0) ? 3 - reduceSets : 1,
+            'reps': 10,
+            'weightKg': exWeight,
+            'targetMuscles': [targetMuscle],
+            'status': 'pending',
+            'completedSets': 0,
+            'trainerNote': '',
+          });
+        }
+        aiSummary = 'Deterministic fallback session generated.';
       }
     }
 
     await database.collection('sessions').doc(sessionId).set({
       'exercises': exercisesList,
-      'status': 'planning',
-      'aiSummary': 'Generated session focused on ${availableGroups.take(2).join(' and ')}.',
+      'status': isMedicalHold ? 'medical_hold' : 'planning',
+      'medicalHoldReason': holdReasonText,
+      'aiSummary': aiSummary,
       'nextSessionFocus': upcomingFocus,
     }, SetOptions(merge: true));
   }

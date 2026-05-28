@@ -19,6 +19,12 @@ The Spring Health ecosystem is largely feature-complete for core operations, wit
 
 ## 3. Recently completed work
 
+- **Thread 18 (AjAX Workflow & Session Architecture):**
+  - Aligned AjAX live session flow fully onto the `sessions` collection (deprecated `trainingSessions` entirely).
+  - Clarified ownership: Auth UID (`memberAuthUid`) is strictly used for session ownership, distinguishing from Firestore's `memberId`.
+  - Removed disconnected `MemberSessionScreen` and activated the authoritative `LiveSessionScreen` for members.
+  - Deployed real Gemini-backed `TrainerAjaxService` (`gemini-2.5-flash-preview-04-17`) with deterministic fallbacks for tests/safety holds.
+  - Integrated robust regression coverage suite (A1-A10, B11-B16, C17-C20, D21-D22, E23-E24) across trainer/member session workflows.
 - **May 15, 2026 (Thread 16: Razorpay Integration):**
   - Full end-to-end Razorpay gateway integration across Member and Studio apps.
   - Implemented secure backend webhook for payment verification and renewal finalization.

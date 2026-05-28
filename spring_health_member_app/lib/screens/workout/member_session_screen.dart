@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:spring_health_member/services/firebase_auth_service.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 // Assuming member app colors (Neon Dark)
@@ -50,6 +50,15 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authUid = FirebaseAuthService.instance.currentUser?.uid;
+    if (authUid == null) {
+      return const Scaffold(
+        backgroundColor: AppColors.backgroundBlack,
+        body: Center(
+          child: Text('Authentication required', style: TextStyle(color: Colors.white)),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.backgroundBlack,
       appBar: AppBar(
@@ -81,7 +90,7 @@ class _MemberSessionScreenState extends State<MemberSessionScreen> {
         stream: (widget.db ?? FirebaseFirestore.instance)
             .collection('sessions')
             .where(FieldPath.documentId, isEqualTo: widget.sessionId)
-            .where('memberAuthUid', isEqualTo: FirebaseAuth.instance.currentUser?.uid)
+            .where('memberAuthUid', isEqualTo: authUid)
             .limit(1)
             .snapshots(),
         builder: (context, snapshot) {

@@ -15,7 +15,7 @@ if (keyPropertiesFile.exists()) {
 }
 
 android {
-    namespace   = "com.springhealthtech.spring_health_member"
+    namespace = "com.springhealthtech.spring_health_member"
     compileSdk  = 36
     ndkVersion  = flutter.ndkVersion
 
@@ -42,7 +42,7 @@ android {
     }
 
     defaultConfig {
-        applicationId   = "com.springhealth.member"
+        applicationId = "com.springhealthtech.spring_health_member"
 
         // ✅ FIX: health package (Health Connect) requires minSdk 26
         // Android 8.0 Oreo — covers 97%+ of active Android devices (2026)

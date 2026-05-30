@@ -25,15 +25,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -47,30 +41,47 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY_ANDROID'),
-    appId: String.fromEnvironment('FIREBASE_APP_ID_ANDROID'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID_ANDROID'),
-    projectId: String.fromEnvironment('FIREBASE_PROJECT_ID_ANDROID'),
-    storageBucket: String.fromEnvironment('FIREBASE_STORAGE_BUCKET_ANDROID'),
+    apiKey: 'AIzaSyA9y_fTKrfIRYlw4Th_2o93tZUlOsfwu30',
+    appId: '1:527678863150:android:2dbc3d2b5111e7caeaecbf',
+    messagingSenderId: '527678863150',
+    projectId: 'spring-health-studio-f4930',
+    storageBucket: 'spring-health-studio-f4930.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY_IOS'),
-    appId: String.fromEnvironment('FIREBASE_APP_ID_IOS'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID_IOS'),
-    projectId: String.fromEnvironment('FIREBASE_PROJECT_ID_IOS'),
-    storageBucket: String.fromEnvironment('FIREBASE_STORAGE_BUCKET_IOS'),
-    iosBundleId: String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID'),
+    apiKey: 'AIzaSyDh4qZeMR0d78FTsVWSpby6fWGIR-amEso',
+    appId: '1:527678863150:ios:2286e1c9f1ad7332eaecbf',
+    messagingSenderId: '527678863150',
+    projectId: 'spring-health-studio-f4930',
+    storageBucket: 'spring-health-studio-f4930.firebasestorage.app',
+    iosBundleId: 'com.springhealthtech.springHealthMember',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY_WEB'),
-    appId: String.fromEnvironment('FIREBASE_APP_ID_WEB'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID_WEB'),
-    projectId: String.fromEnvironment('FIREBASE_PROJECT_ID_WEB'),
-    authDomain: String.fromEnvironment('FIREBASE_AUTH_DOMAIN_WEB'),
-    storageBucket: String.fromEnvironment('FIREBASE_STORAGE_BUCKET_WEB'),
-    measurementId: String.fromEnvironment('FIREBASE_MEASUREMENT_ID_WEB'),
+    apiKey: 'AIzaSyDECFGrE2vvd51ildvQpZKiScE1uz1Kxmo',
+    appId: '1:527678863150:web:7ed76c694aefb927eaecbf',
+    messagingSenderId: '527678863150',
+    projectId: 'spring-health-studio-f4930',
+    authDomain: 'spring-health-studio-f4930.firebaseapp.com',
+    storageBucket: 'spring-health-studio-f4930.firebasestorage.app',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyDh4qZeMR0d78FTsVWSpby6fWGIR-amEso',
+    appId: '1:527678863150:ios:2286e1c9f1ad7332eaecbf',
+    messagingSenderId: '527678863150',
+    projectId: 'spring-health-studio-f4930',
+    storageBucket: 'spring-health-studio-f4930.firebasestorage.app',
+    iosBundleId: 'com.springhealthtech.springHealthMember',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyA5j5DWja7UYejlSZm2H0A6LutTtX1dnLQ',
+    appId: '1:527678863150:web:124523eae415932eeaecbf',
+    messagingSenderId: '527678863150',
+    projectId: 'spring-health-studio-f4930',
+    authDomain: 'spring-health-studio-f4930.firebaseapp.com',
+    storageBucket: 'spring-health-studio-f4930.firebasestorage.app',
   );
 
 }

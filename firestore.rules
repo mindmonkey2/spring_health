@@ -2,23 +2,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ───────────────────────────────────────────────────────
+    // BASE HELPERS
+    // ───────────────────────────────────────────────────────
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isOwner() {
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasUserDoc() {
       return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Owner';
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isOwner() {
+      return hasUserDoc() && userDoc().data.role == 'Owner';
     }
 
     function isReceptionist() {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Receptionist';
+      return hasUserDoc() && userDoc().data.role == 'Receptionist';
     }
 
     function isTrainer() {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Trainer';
+      return hasUserDoc() && userDoc().data.role == 'Trainer';
     }
 
     function isAdmin() {
@@ -26,217 +35,257 @@ service cloud.firestore {
     }
 
     function isStaff() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return hasUserDoc();
     }
 
     function getStaffBranch() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branch;
+      return userDoc().data.branch;
     }
 
     function isOwnDocument(docId) {
-      return request.auth.uid == docId;
+      return isSignedIn() && request.auth.uid == docId;
     }
 
-    // NOTE: isOwnRecord / isOwnNewRecord only work when the field value
-    // equals auth UID. For collections where memberId = Firestore doc ID
-    // (NOT auth UID), use isSignedIn() instead.
-    function isOwnRecord(docData) {
-      return ('uid' in docData && docData.uid == request.auth.uid) ||
-             ('memberId' in docData && docData.memberId == request.auth.uid) ||
-             ('memberAuthUid' in docData && docData.memberAuthUid == request.auth.uid) ||
-             ('challengerId' in docData && docData.challengerId == request.auth.uid) ||
-             ('userid' in docData && docData.userid == request.auth.uid);
+    // Member-app architecture:
+    // memberId = Firestore members doc ID
+    // memberAuthUid = Firebase Auth UID
+    function memberDoc(memberId) {
+      return get(/databases/$(database)/documents/members/$(memberId));
     }
 
-    function isOwnNewRecord() {
-      return ('uid' in request.resource.data &&
-                request.resource.data.uid == request.auth.uid) ||
-             ('memberId' in request.resource.data &&
-                request.resource.data.memberId == request.auth.uid) ||
-             ('memberAuthUid' in request.resource.data &&
-                request.resource.data.memberAuthUid == request.auth.uid) ||
-             ('challengerId' in request.resource.data &&
-                request.resource.data.challengerId == request.auth.uid) ||
-             ('userid' in request.resource.data &&
-                request.resource.data.userid == request.auth.uid);
+    function memberExists(memberId) {
+      return exists(/databases/$(database)/documents/members/$(memberId));
     }
 
     function isMemberOwner(memberId) {
       return isSignedIn() &&
-        get(/databases/$(database)/documents/members/$(memberId)).data.uid == request.auth.uid;
+        memberExists(memberId) &&
+        memberDoc(memberId).data.uid == request.auth.uid;
     }
 
-    // ── USERS ──────────────────────────────────────────────
+    function ownsResourceByMemberId() {
+      return isSignedIn() &&
+        ('memberId' in resource.data) &&
+        isMemberOwner(resource.data.memberId);
+    }
+
+    function ownsRequestByMemberId() {
+      return isSignedIn() &&
+        ('memberId' in request.resource.data) &&
+        isMemberOwner(request.resource.data.memberId);
+    }
+
+    function ownsResourceByMemberAuthUid() {
+      return isSignedIn() &&
+        ('memberAuthUid' in resource.data) &&
+        resource.data.memberAuthUid == request.auth.uid;
+    }
+
+    function ownsRequestByMemberAuthUid() {
+      return isSignedIn() &&
+        ('memberAuthUid' in request.resource.data) &&
+        request.resource.data.memberAuthUid == request.auth.uid;
+    }
+
+    function sameKeysOnly(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function announcementVisibleToStaff() {
+      return isStaff() && (
+        resource.data.get('branch', 'All').lower() == 'all' ||
+        resource.data.get('targetBranches', []).hasAny(['all', 'All', 'ALL']) ||
+        getStaffBranch() == resource.data.get('branch', '') ||
+        resource.data.get('targetBranches', []).hasAny([getStaffBranch()])
+      );
+    }
+
+    // Narrow self-linking path for OTP members after phone lookup.
+    function isOwnMemberLinkingUpdate() {
+      return isSignedIn() &&
+        sameKeysOnly(['uid', 'last_app_login']) &&
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // ───────────────────────────────────────────────────────
+    // USERS
+    // ───────────────────────────────────────────────────────
     match /users/{userId} {
       allow read: if isSignedIn() && (isOwnDocument(userId) || isOwner());
-      allow write: if isOwner();
+      allow create, update, delete: if isOwner();
     }
 
-    // ── MEMBERS ────────────────────────────────────────────
-    // read: isSignedIn() → phone lookup before uid is linked
-    // update: isSignedIn() → storeMemberIdFromUser() uid-linking write
+    // ───────────────────────────────────────────────────────
+    // MEMBERS
+    // NOTE:
+    // Phone OTP login needs a bootstrap lookup by phone before uid is linked.
+    // This keeps read open to authenticated users, but write is tightly scoped.
+    // Long-term best practice: move phone lookup to a callable/backend.
+    // ───────────────────────────────────────────────────────
     match /members/{memberId} {
-      allow read: if isAdmin() || isTrainer() ||
-        (isSignedIn() && isMemberOwner(memberId));
+      allow read: if isAdmin() || isTrainer() || isSignedIn();
       allow create: if isOwner() || isReceptionist();
-      allow update: if isOwner() || isReceptionist() || isSignedIn();
+      allow update: if isOwner()
+        || isReceptionist()
+        || isOwnMemberLinkingUpdate()
+        || isMemberOwner(memberId);
       allow delete: if isOwner();
     }
 
     match /members/{memberId}/entries/{entryId} {
-      allow read, write: if isAdmin()
-        || isTrainer()
-        || isMemberOwner(memberId);
+      allow read: if isAdmin() || isTrainer() || isMemberOwner(memberId);
+      allow write: if isAdmin() || isMemberOwner(memberId);
     }
 
-    // ── ATTENDANCE ─────────────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
-    // isSignedIn() used — isOwnRecord() would fail
+    // ───────────────────────────────────────────────────────
+    // ATTENDANCE
+    // attendance.memberId = Firestore member doc ID
+    // ───────────────────────────────────────────────────────
     match /attendance/{attendanceId} {
-      allow read: if isAdmin() || isTrainer() || isSignedIn();
-      allow create: if isAdmin() || isTrainer()
-        || (isSignedIn()
-          && request.resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || isTrainer() || ownsResourceByMemberId();
+      allow create: if isAdmin() || isTrainer() || ownsRequestByMemberId();
       allow update, delete: if isAdmin();
     }
 
-    // ── PAYMENTS ───────────────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
+    // ───────────────────────────────────────────────────────
+    // PAYMENTS
+    // payments.memberId = Firestore member doc ID
+    // ───────────────────────────────────────────────────────
     match /payments/{paymentId} {
-      allow read: if isAdmin() || (isSignedIn() &&
-          resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || ownsResourceByMemberId();
       allow create, update: if isAdmin();
       allow delete: if isOwner();
     }
 
-    // ── ANNOUNCEMENTS ──────────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // ANNOUNCEMENTS
+    // Members have no users/{uid} doc, so branch-level enforcement for them
+    // is not fully possible in rules with current schema.
+    // Current compromise: all signed-in members may read; staff branch filtering
+    // is enforced for staff reads; write access remains locked down.
+    // ───────────────────────────────────────────────────────
     match /announcements/{announcementId} {
-      allow read: if isSignedIn() && (
-        isOwner() ||
-        resource.data.get('branch', 'All').lower() == 'all' ||
-        resource.data.get('targetBranches', []).hasAny(['all', 'All', 'ALL']) ||
-        (isStaff() && (
-          getStaffBranch() == resource.data.get('branch', '') ||
-          resource.data.get('targetBranches', []).hasAny([getStaffBranch()])
-        )) ||
-        // Rule 20: Phone OTP members have no /users/{uid} document.
-        // Branch verification for members in rules is currently not possible
-        // without architectural changes to how member branch data is exposed to rules.
-        // Isolation is maintained via branch-filtered queries in the Member App.
-        !isStaff()
-      );
+      allow read: if isOwner()
+        || announcementVisibleToStaff()
+        || (isSignedIn() && !isStaff());
+
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isSignedIn() &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['readBy']));
+
+      allow update: if isAdmin()
+        || (
+          isSignedIn() &&
+          sameKeysOnly(['readBy'])
+        );
     }
 
-    // ── TRAINERS ───────────────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // TRAINERS
+    // ───────────────────────────────────────────────────────
     match /trainers/{trainerId} {
       allow read: if isSignedIn();
       allow create, delete: if isOwner();
-      allow update: if isOwner()
-        || (isTrainer() && isOwnDocument(trainerId));
+      allow update: if isOwner() || (isTrainer() && isOwnDocument(trainerId));
     }
 
-    // ── TRAINER FEEDBACK ───────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // TRAINER FEEDBACK / FEEDBACK
+    // Prefer memberAuthUid ownership here.
+    // ───────────────────────────────────────────────────────
     match /trainerFeedback/{feedbackId} {
-      allow read: if isOwner() || isTrainer()
-        || (isSignedIn() && isOwnRecord(resource.data));
-      allow create: if isSignedIn() && isOwnNewRecord();
+      allow read: if isOwner() || isTrainer() || ownsResourceByMemberAuthUid();
+      allow create: if ownsRequestByMemberAuthUid();
       allow update: if isOwner()
-        || (isTrainer() && 'trainerId' in resource.data &&
-            resource.data.trainerId == request.auth.uid);
+        || (isTrainer() && 'trainerId' in resource.data && resource.data.trainerId == request.auth.uid);
       allow delete: if isOwner();
     }
 
-    // ── FEEDBACK ───────────────────────────────────────────
     match /feedback/{feedbackId} {
-      allow read: if isOwner() || isTrainer()
-        || (isSignedIn() && isOwnRecord(resource.data));
-      allow create: if isSignedIn() && isOwnNewRecord();
+      allow read: if isOwner() || isTrainer() || ownsResourceByMemberAuthUid();
+      allow create: if ownsRequestByMemberAuthUid();
       allow update: if isOwner() || isTrainer();
       allow delete: if isOwner();
     }
 
-    // ── EXPENSES ───────────────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // EXPENSES / REMINDER LOGS
+    // ───────────────────────────────────────────────────────
     match /expenses/{expenseId} {
       allow read: if isAdmin();
       allow write: if isOwner();
     }
 
-    // ── REMINDER LOGS ──────────────────────────────────────
     match /reminderlogs/{logId} {
       allow read: if isAdmin() || isTrainer();
       allow write: if isAdmin();
     }
 
-    // ── CHALLENGES ─────────────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // CHALLENGES
+    // ───────────────────────────────────────────────────────
     match /challenges/{challengeId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin();
       allow delete: if isOwner();
     }
 
-    // ── CHALLENGE ENTRIES ──────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
     match /challengeEntries/{entryId} {
-      allow read: if isAdmin() || isSignedIn();
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || ownsResourceByMemberId();
+      allow create: if isAdmin() || ownsRequestByMemberId();
       allow update, delete: if isAdmin();
     }
 
-    // ── GAMIFICATION EVENTS ────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // GAMIFICATION EVENTS
+    // memberAuthUid is authoritative for member ownership.
+    // ───────────────────────────────────────────────────────
     match /gamificationEvents/{eventId} {
-      allow read: if isAdmin()
-        || (isSignedIn() && resource.data.memberAuthUid == request.auth.uid);
-      allow create: if isSignedIn() &&
-        request.resource.data.memberAuthUid == request.auth.uid;
-      allow update: if isAdmin() ||
-        (isSignedIn() && 'memberId' in resource.data &&
-         resource.data.memberId == request.auth.uid &&
-         request.resource.data.diff(resource.data)
-           .affectedKeys().hasOnly(['processed']));
+      allow read: if isAdmin() || ownsResourceByMemberAuthUid();
+      allow create: if isAdmin() || ownsRequestByMemberAuthUid();
+      allow update: if isAdmin()
+        || (
+          ownsResourceByMemberAuthUid() &&
+          sameKeysOnly(['processed'])
+        );
       allow delete: if isOwner();
     }
 
     match /gamificationevents/{eventId} {
-      allow read: if isAdmin()
-        || (isSignedIn() && resource.data.memberAuthUid == request.auth.uid);
-      allow create: if isSignedIn() &&
-        request.resource.data.memberAuthUid == request.auth.uid;
-      allow update: if isAdmin() ||
-        (isSignedIn() && 'memberId' in resource.data &&
-         resource.data.memberId == request.auth.uid &&
-         request.resource.data.diff(resource.data)
-           .affectedKeys().hasOnly(['processed']));
+      allow read: if isAdmin() || ownsResourceByMemberAuthUid();
+      allow create: if isAdmin() || ownsRequestByMemberAuthUid();
+      allow update: if isAdmin()
+        || (
+          ownsResourceByMemberAuthUid() &&
+          sameKeysOnly(['processed'])
+        );
       allow delete: if isOwner();
     }
 
-    // ── GAMIFICATION ───────────────────────────────────────
-    // Doc ID = Firestore member doc ID (NOT auth UID)
+    // Admin bridge/event queue
+    match /gamification_events/{eventId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin();
+      allow delete: if isOwner();
+    }
+
+    // ───────────────────────────────────────────────────────
+    // GAMIFICATION
+    // Doc ID = Firestore member doc ID
+    // ───────────────────────────────────────────────────────
     match /gamification/{memberId} {
       allow read: if isAdmin() || isTrainer() || isMemberOwner(memberId);
       allow create, update: if isAdmin() || isMemberOwner(memberId);
       allow delete: if isOwner();
     }
 
-    // ── GAMIFICATION EVENTS ────────────────────────────────
-    match /gamification_events/{eventId} {
-      allow read: if isSignedIn();
-      allow create: if isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isOwner();
-    }
-
-    // ── WEEKLY WARS ────────────────────────────────────────
+    // ───────────────────────────────────────────────────────
+    // WARS / BATTLES
+    // ───────────────────────────────────────────────────────
     match /trainerTeamBattles/{battleId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin() || isTrainer();
       allow delete: if isOwner();
     }
 
-    // ── WEEKLY WARS ────────────────────────────────────────
     match /weeklywars/{warId} {
       allow read: if isSignedIn();
       allow create, update: if isOwner();
@@ -244,94 +293,93 @@ service cloud.firestore {
 
       match /entries/{entryId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() &&
-          request.resource.data.memberId == request.auth.uid &&
-          request.resource.data.keys().hasAll(['memberId', 'totalReps', 'sessionCount', 'memberName']);
-        allow update: if isSignedIn() && (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalReps', 'sessionCount', 'lastUpdated'])
-          || isOwner()
-        );
+        allow create: if ownsRequestByMemberId()
+          && request.resource.data.keys().hasAll(['memberId', 'totalReps', 'sessionCount', 'memberName']);
+        allow update: if isOwner()
+          || (
+            ownsResourceByMemberId() &&
+            sameKeysOnly(['totalReps', 'sessionCount', 'lastUpdated'])
+          );
         allow delete: if isOwner();
       }
     }
 
-    // ── WORKOUTS ───────────────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
+    // ───────────────────────────────────────────────────────
+    // WORKOUTS / PERSONAL BESTS / BODY METRICS / FITNESS DATA
+    // memberId = Firestore member doc ID
+    // ───────────────────────────────────────────────────────
     match /workouts/{workoutId} {
-      allow read: if isAdmin() || isTrainer() || (isSignedIn() && resource.data.memberId == request.auth.uid);
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.memberId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || isTrainer() || ownsResourceByMemberId();
+      allow create: if isAdmin() || ownsRequestByMemberId();
+      allow update, delete: if isAdmin() || ownsResourceByMemberId();
     }
 
-    // ── PERSONAL BESTS ─────────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
-    // isOwnNewRecord() would fail on create — use isSignedIn()
     match /personalbests/{docId} {
-      allow read: if isAdmin() || isTrainer() || (isSignedIn() && isMemberOwner(docId));
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.memberId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || isTrainer() || ownsResourceByMemberId();
+      allow create: if isAdmin() || ownsRequestByMemberId();
+      allow update, delete: if isAdmin() || ownsResourceByMemberId();
     }
 
-    // ── SESSIONS ───────────────────────────────────────────
-    match /sessions/{sessionId} {
-      allow read: if isAdmin() || isTrainer() || (isSignedIn() &&
-          resource.data.memberAuthUid == request.auth.uid);
-      allow create: if isTrainer() || (isSignedIn() && request.resource.data.memberAuthUid == request.auth.uid);
-      allow update, delete: if isTrainer() || (isSignedIn() && resource.data.memberAuthUid == request.auth.uid);
-    }
-
-    // ── FITNESS DATA ───────────────────────────────────────
     match /fitnessData/{dataId} {
-      allow read: if isOwner() || isTrainer() || (isSignedIn() && 'memberId' in resource.data && isMemberOwner(resource.data.memberId));
-      allow create: if isSignedIn() && 'memberId' in request.resource.data && isMemberOwner(request.resource.data.memberId);
-      allow update: if isSignedIn() && 'memberId' in resource.data && isMemberOwner(resource.data.memberId) && 'memberId' in request.resource.data && isMemberOwner(request.resource.data.memberId);
-      allow delete: if isSignedIn() && 'memberId' in resource.data && isMemberOwner(resource.data.memberId);
+      allow read: if isOwner() || isTrainer() || ownsResourceByMemberId();
+      allow create: if isAdmin() || ownsRequestByMemberId();
+      allow update, delete: if isAdmin() || ownsResourceByMemberId();
     }
 
-    // ── BODY METRICS ───────────────────────────────────────
-    // memberId field = Firestore doc ID (NOT auth UID)
     match /bodyMetrics/{docId} {
-      allow read: if isOwner() || isTrainer() || (isSignedIn() &&
-          resource.data.memberId == request.auth.uid);
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.memberId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow read: if isOwner() || isTrainer() || ownsResourceByMemberId();
+      allow create: if isAdmin() || ownsRequestByMemberId();
+      allow update, delete: if isAdmin() || ownsResourceByMemberId();
     }
 
-    // ── EXERCISES ──────────────────────────────────────────
+    // Nested daily fitnessData keyed by auth UID in current schema draft
+    match /fitnessData/{memberAuthUid}/daily/{date} {
+      allow read, write: if isOwnDocument(memberAuthUid);
+    }
+
+    // ───────────────────────────────────────────────────────
+    // SESSIONS
+    // Owned by memberAuthUid
+    // ───────────────────────────────────────────────────────
+    match /sessions/{sessionId} {
+      allow read: if isAdmin() || isTrainer() || ownsResourceByMemberAuthUid();
+      allow create: if isTrainer() || ownsRequestByMemberAuthUid();
+      allow update, delete: if isTrainer() || ownsResourceByMemberAuthUid();
+    }
+
+    // ───────────────────────────────────────────────────────
+    // EXERCISES / MEMBER ALERTS / RPE
+    // ───────────────────────────────────────────────────────
     match /exercises/{exerciseId} {
       allow read: if isSignedIn();
       allow write: if isOwner();
     }
 
-    // ── MEMBER ALERTS ──────────────────────────────────────
-    // Doc ID = Firestore member doc ID
     match /memberAlerts/{memberId} {
-      allow read: if isAdmin() || isSignedIn();
+      allow read: if isAdmin() || isMemberOwner(memberId);
       allow write: if isAdmin();
     }
 
-    // ── RPE LOG ────────────────────────────────────────────
-    // Keyed by auth UID — isOwnDocument() works here
     match /rpeLog/{uid}/entries/{entryId} {
-      allow read, write: if isSignedIn() && isOwnDocument(uid);
+      allow read, write: if isOwnDocument(uid);
     }
 
-    // ── NOTIFICATIONS ──────────────────────────────────────
-    // Keyed by auth UID — isOwnDocument() works here
+    // ───────────────────────────────────────────────────────
+    // NOTIFICATIONS / TOKENS
+    // notifications and fcmTokens keyed by auth UID
+    // ───────────────────────────────────────────────────────
     match /notifications/{uid} {
-      allow read: if isAdmin()
-        || (isSignedIn() && isOwnDocument(uid));
+      allow read: if isAdmin() || isOwnDocument(uid);
       allow write: if isAdmin();
+
       match /items/{itemId} {
-        allow read, update, delete: if isAdmin()
-          || (isSignedIn() && isOwnDocument(uid));
-        allow create: if isSignedIn();
+        allow read, update, delete: if isAdmin() || isOwnDocument(uid);
+        allow create: if isAdmin() || isOwnDocument(uid);
       }
     }
 
     match /notificationHistory/{historyId} {
-      allow read: if isAdmin()
-        || (isSignedIn() && isOwnRecord(resource.data));
+      allow read: if isAdmin() || ownsResourceByMemberAuthUid();
       allow write: if isAdmin();
     }
 
@@ -341,174 +389,153 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
-    // ── FCM TOKENS ─────────────────────────────────────────
     match /fcmTokens/{tokenId} {
       allow read: if isOwner();
-      allow write: if isSignedIn() && isOwnDocument(tokenId);
+      allow write: if isOwnDocument(tokenId);
     }
 
-    // ── DIET PLANS ─────────────────────────────────────────
-    // Doc ID = Firestore member doc ID (NOT auth UID)
+    // ───────────────────────────────────────────────────────
+    // DIET PLANS / AI HEALTH
+    // dietPlans keyed by memberId
+    // aiPlans keyed by memberAuthUid per your trainer override flow
+    // ───────────────────────────────────────────────────────
     match /dietPlans/{memberId} {
-      allow read: if isAdmin() || isTrainer() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow read: if isAdmin() || isTrainer() || isMemberOwner(memberId);
       allow create, update, delete: if isAdmin() || isTrainer();
+
       match /current/{docId} {
-        allow read: if isAdmin() || isTrainer() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+        allow read: if isAdmin() || isTrainer() || isMemberOwner(memberId);
         allow create, update, delete: if isAdmin() || isTrainer();
       }
     }
 
-    // fitnessData — member writes own daily data
-    match /fitnessData/{memberId}/daily/{date} {
-      allow read, write: if isSignedIn() &&
-        (request.auth.uid == memberId ||
-         resource == null && request.auth.uid == memberId);
-    }
-
-    // ── AI HEALTH COLLECTIONS ──────────────────────────────
-    // All keyed by Firestore member doc ID (NOT auth UID)
-    // isOwnDocument() would fail — use isSignedIn()
     match /healthProfiles/{memberId} {
-      allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-      allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+      allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
     }
 
     match /bodyMetricsLogs/{memberId} {
-      allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-      allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+      allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+
       match /logs/{logId} {
-        allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-        allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+        allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
       }
     }
 
     match /fitnessTests/{memberId} {
-      allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-      allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+      allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+
       match /tests/{testId} {
-        allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-        allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+        allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
       }
     }
 
     match /wearableSnapshots/{memberId} {
-      allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-      allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+      allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+
       match /daily/{date} {
-        allow read: if isOwner() || isTrainer() || isMemberOwner(memberId);
-        allow write: if isOwner() || isTrainer() || isMemberOwner(memberId);
+        allow read, write: if isOwner() || isTrainer() || isMemberOwner(memberId);
       }
     }
 
-    match /aiPlans/{memberId} {
-      allow read: if isAdmin()
-        || (isSignedIn() && request.auth.uid == memberId);
-      allow create: if isAdmin()
-        || (isSignedIn() && request.auth.uid == memberId);
-      allow update: if isOwner()
-        || (isSignedIn() && request.auth.uid == memberId);
+    // aiPlans keyed by MEMBER AUTH UID
+    match /aiPlans/{memberAuthUid} {
+      allow read, create: if isAdmin() || isOwnDocument(memberAuthUid);
+      allow update: if isOwner() || isOwnDocument(memberAuthUid);
       allow delete: if isOwner();
 
       match /current/{docId} {
-        allow read: if isAdmin()
-          || (isSignedIn() && request.auth.uid == memberId);
-        allow create: if isAdmin()
-          || (isSignedIn() && request.auth.uid == memberId);
+        allow read, create: if isAdmin() || isOwnDocument(memberAuthUid);
         allow update: if isOwner()
-          || (isSignedIn() && request.auth.uid == memberId)
-          || (isTrainer()
-              && request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['trainerNote', 'trainerNoteUpdatedAt']));
+          || isOwnDocument(memberAuthUid)
+          || (
+            isTrainer() &&
+            sameKeysOnly(['trainerNote', 'trainerNoteUpdatedAt'])
+          );
         allow delete: if isOwner();
       }
     }
 
-    match /gymEquipment/{branch} {
-      allow read:  if isSignedIn();
-      allow write: if isOwner();
-    }
-
+    // ───────────────────────────────────────────────────────
+    // MEMBER AUTH UID OWNED DOCS
+    // ───────────────────────────────────────────────────────
     match /memberGoals/{memberAuthUid} {
-      allow read:  if isOwner() || isTrainer() ||
-        (isSignedIn() && request.auth.uid == memberAuthUid);
-      allow write: if isOwner() || isTrainer() ||
-        (isSignedIn() && request.auth.uid == memberAuthUid);
+      allow read, write: if isOwner() || isTrainer() || isOwnDocument(memberAuthUid);
     }
 
     match /memberIntelligence/{memberAuthUid} {
-      allow read:  if isOwner() || isTrainer() ||
-        (isSignedIn() && request.auth.uid == memberAuthUid);
+      allow read: if isOwner() || isTrainer() || isOwnDocument(memberAuthUid);
       allow write: if isOwner() || isTrainer();
     }
 
-    // Spring Social — schema reserved, UI pending
-    match /springSocial/{memberId} {
-      allow read, write: if isSignedIn()
-        && request.auth.uid == memberId;
+    match /gymEquipment/{branch} {
+      allow read: if isSignedIn();
+      allow write: if isOwner();
+    }
+
+    // ───────────────────────────────────────────────────────
+    // SOCIAL
+    // Mixed visibility by design; ownership by memberAuthUid where possible
+    // ───────────────────────────────────────────────────────
+    match /springSocial/{memberAuthUid} {
+      allow read, write: if isOwnDocument(memberAuthUid);
     }
 
     match /socialFeed/{feedItemId} {
-      allow create: if isSignedIn() && isOwnNewRecord();
       allow read: if isSignedIn();
-      allow update, delete: if isSignedIn()
-        && resource.data.memberId == request.auth.uid;
+      allow create: if ownsRequestByMemberAuthUid();
+      allow update, delete: if ownsResourceByMemberAuthUid();
     }
 
     match /socialChallenges/{challengeId} {
-      allow create: if isSignedIn() && isOwnNewRecord();
-      allow read: if isSignedIn()
-        && (resource.data.challengerId == request.auth.uid
-            || resource.data.opponentId == request.auth.uid);
-      allow update: if isSignedIn()
-        && (resource.data.challengerId == request.auth.uid
-            || resource.data.opponentId == request.auth.uid);
+      allow create: if isSignedIn()
+        && 'challengerId' in request.resource.data
+        && request.resource.data.challengerId == request.auth.uid;
+
+      allow read, update: if isSignedIn()
+        && (
+          resource.data.challengerId == request.auth.uid ||
+          resource.data.opponentId == request.auth.uid
+        );
+
+      allow delete: if isOwner();
     }
 
-    // SOCIAL — posts
     match /posts/{postId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
-        && 'memberAuthUid' in request.resource.data
-        && request.resource.data.memberAuthUid == request.auth.uid
+
+      allow create: if ownsRequestByMemberAuthUid()
         && 'memberId' in request.resource.data
         && 'text' in request.resource.data;
-      allow update: if isSignedIn()
-        && (
-          // owner edits own text/media
-          (resource.data.memberAuthUid == request.auth.uid
-            && request.resource.data.diff(resource.data)
-              .affectedKeys().hasOnly(['text', 'mediaUrl']))
-          ||
-          // counter updates (like/comment counts)
-          request.resource.data.diff(resource.data)
-            .affectedKeys().hasOnly(['likeCount', 'commentCount'])
-        );
-      allow delete: if isSignedIn()
-        && resource.data.memberAuthUid == request.auth.uid;
 
-      // SOCIAL — comments subcollection
+      allow update: if isSignedIn() && (
+        (
+          ownsResourceByMemberAuthUid() &&
+          sameKeysOnly(['text', 'mediaUrl', 'updatedAt'])
+        ) ||
+        sameKeysOnly(['likeCount', 'commentCount'])
+      );
+
+      allow delete: if ownsResourceByMemberAuthUid();
+
       match /comments/{commentId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn()
-          && 'memberAuthUid' in request.resource.data
-          && request.resource.data.memberAuthUid == request.auth.uid;
-        allow delete: if isSignedIn()
-          && resource.data.memberAuthUid == request.auth.uid;
+        allow create: if ownsRequestByMemberAuthUid();
+        allow delete: if ownsResourceByMemberAuthUid();
         allow update: if false;
       }
 
-      // SOCIAL — likes subcollection
       match /likes/{likerAuthUid} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn()
-          && isOwnDocument(likerAuthUid)
-          && request.resource.data.memberAuthUid == request.auth.uid;
-        allow delete: if isSignedIn()
-          && isOwnDocument(likerAuthUid);
+        allow create: if isOwnDocument(likerAuthUid)
+          && ownsRequestByMemberAuthUid();
+        allow delete: if isOwnDocument(likerAuthUid);
         allow update: if false;
       }
     }
 
+    // ───────────────────────────────────────────────────────
+    // DEFAULT DENY
+    // ───────────────────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }

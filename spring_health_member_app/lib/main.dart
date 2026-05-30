@@ -7,30 +7,30 @@ import 'screens/splash/splash_screen.dart';
 import 'services/notification_service.dart';
 
 void main() async {
-  // Ensure Flutter bindings are initialized
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
+  // Guard against duplicate-app crash on hot restart
   if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   }
 
-  // ✅ Initialize push notifications
+  // Notifications are optional — app continues if this fails
   try {
     await NotificationService().initialize();
-    debugPrint('Check Notification service initialized successfully');
+    debugPrint('Notification service initialized successfully');
   } catch (e) {
-    debugPrint(' Notification service initialization failed: $e');
-    // App continues to work without notifications
+    debugPrint('Notification service initialization failed: $e');
   }
 
-  // ✅ FIXED: Brightness.light = white icons, correct for neon dark theme
+  // System UI — neon dark theme: white icons, transparent status bar
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light, // was Brightness.dark
-      systemNavigationBarColor: Color(0xFF0A0A0A), // 🆕 match backgroundBlack
-      systemNavigationBarIconBrightness: Brightness.light, // 🆕 white nav icons
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Color(0xFF0A0A0A),
+      systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
 
@@ -46,7 +46,7 @@ class SpringMemberApp extends StatelessWidget {
       title: 'Spring Health',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      navigatorKey: NotificationService.navigatorKey, // 🆕 FCM tap navigation
+      navigatorKey: NotificationService.navigatorKey,
       home: const SplashScreen(),
     );
   }

@@ -1,9 +1,11 @@
 // lib/screens/renewal/renewal_screen.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../models/member_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/config/app_config.dart';
+import '../../services/member_service.dart';
 import 'renewal_confirmation_screen.dart';
 
 /// Renewal plans: label → days. Prices pulled from branch constants.
@@ -36,6 +38,10 @@ class _RenewalScreenState extends State<RenewalScreen> {
 
   String _selectedPlan = '1 Month';
   final ValueNotifier<bool> _processingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _verificationTimeoutNotifier = ValueNotifier<bool>(false);
+
+  StreamSubscription<MemberModel?>? _memberSubscription;
+  Timer? _timeoutTimer;
 
   @override
   void initState() {
@@ -50,6 +56,9 @@ class _RenewalScreenState extends State<RenewalScreen> {
   void dispose() {
     _razorpay.clear();
     _processingNotifier.dispose();
+    _verificationTimeoutNotifier.dispose();
+    _memberSubscription?.cancel();
+    _timeoutTimer?.cancel();
     super.dispose();
   }
 
@@ -85,34 +94,43 @@ class _RenewalScreenState extends State<RenewalScreen> {
     debugPrint('Razorpay Success: ${response.paymentId}');
     if (!mounted) return;
     _processingNotifier.value = true;
-    try {
-      final plan = _kPlans[_selectedPlan]!;
+    _verificationTimeoutNotifier.value = false;
 
-      // Client trust removed: We no longer write to Firestore here.
-      // The authoritative renewal writeback is handled by the Razorpay webhook
-      // securely on the backend (Firebase Cloud Functions).
+    // Listen to member updates to verify the backend processed the webhook
+    _memberSubscription = MemberService().getMemberStream(widget.member.id).listen((updatedMember) {
+      if (updatedMember != null && !updatedMember.isExpired) {
+        // Verification confirmed!
+        _memberSubscription?.cancel();
+        _timeoutTimer?.cancel();
 
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => RenewalConfirmationScreen(
-              memberName: widget.member.name,
-              plan: _selectedPlan,
-              amountPaid: _priceForPlan(_selectedPlan).toDouble(),
-              paymentId: response.paymentId ?? '',
-              planDays: plan.days,
-              currentExpiry: widget.member.expiryDate,
+        if (mounted) {
+          _processingNotifier.value = false;
+          final plan = _kPlans[_selectedPlan]!;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => RenewalConfirmationScreen(
+                memberName: updatedMember.name,
+                plan: _selectedPlan,
+                amountPaid: _priceForPlan(_selectedPlan).toDouble(),
+                paymentId: response.paymentId ?? '',
+                planDays: plan.days,
+                currentExpiry: updatedMember.expiryDate,
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
-    } catch (e) {
-      debugPrint('Razorpay Screen Error: $e');
-      _showSnack('An error occurred during UI transition.');
-    } finally {
-      if (mounted) _processingNotifier.value = false;
-    }
+    });
+
+    // Set a timeout for the verification
+    _timeoutTimer = Timer(const Duration(seconds: 45), () {
+      _memberSubscription?.cancel();
+      if (mounted && _processingNotifier.value) {
+        _processingNotifier.value = false;
+        _verificationTimeoutNotifier.value = true;
+      }
+    });
   }
 
   void _onPaymentError(PaymentFailureResponse response) {
@@ -180,14 +198,66 @@ class _RenewalScreenState extends State<RenewalScreen> {
                   CircularProgressIndicator(color: AppColors.neonLime),
                   SizedBox(height: 16),
                   Text(
-                    'Processing renewal...',
+                    'Verifying payment...',
                     style: TextStyle(color: Colors.white70),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Please do not close the app.',
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                 ],
               ),
             );
           }
-          return SingleChildScrollView(
+
+          return ValueListenableBuilder<bool>(
+            valueListenable: _verificationTimeoutNotifier,
+            builder: (context, hasTimeout, child) {
+              if (hasTimeout) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.access_time_rounded, color: AppColors.neonOrange, size: 48),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Payment Processing Delayed',
+                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Your payment was successful, but the backend verification is taking longer than expected.\n\nYour membership will update automatically once processing is complete.',
+                          style: TextStyle(color: Colors.white70, height: 1.5),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 32),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.cardSurface,
+                              foregroundColor: Colors.white,
+                              side: BorderSide(color: AppColors.neonTeal.withValues(alpha: 0.5)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Return to Home'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,6 +285,8 @@ class _RenewalScreenState extends State<RenewalScreen> {
                 ),
               ],
             ),
+          );
+            },
           );
         },
       ),

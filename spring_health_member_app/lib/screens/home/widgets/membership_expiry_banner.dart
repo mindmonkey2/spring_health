@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/member_model.dart';
+import '../../renewal/renewal_screen.dart';
 
 class MembershipExpiryBanner extends StatelessWidget {
   final MemberModel member;
@@ -85,7 +86,14 @@ class MembershipExpiryBanner extends StatelessWidget {
               const SizedBox(width: 8),
               // Renew CTA
               GestureDetector(
-                onTap: onRenewTap ?? () => _showRenewalSheet(context),
+                onTap: onRenewTap ?? () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RenewalScreen(member: member),
+                    ),
+                  );
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -112,123 +120,5 @@ class MembershipExpiryBanner extends StatelessWidget {
         .animate()
         .fadeIn(duration: 300.ms)
         .slideY(begin: -0.12, end: 0, curve: Curves.easeOut);
-  }
-
-  void _showRenewalSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1A1F3A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Icon(Icons.refresh_rounded, color: AppColors.neonLime, size: 44),
-            const SizedBox(height: 12),
-            const Text(
-              'HOW TO RENEW',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 24),
-            _step('1', 'Visit Spring Health reception', Icons.store_rounded),
-            const SizedBox(height: 14),
-            _step(
-              '2',
-              'Choose your membership plan',
-              Icons.fitness_center_rounded,
-            ),
-            const SizedBox(height: 14),
-            _step(
-              '3',
-              'Make payment — Cash · UPI · Card',
-              Icons.payments_rounded,
-            ),
-            const SizedBox(height: 14),
-            _step(
-              '4',
-              'Your app unlocks automatically',
-              Icons.lock_open_rounded,
-            ),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonLime,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'GOT IT',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _step(String step, String text, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: AppColors.neonLime.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.neonLime.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              step,
-              style: const TextStyle(
-                color: AppColors.neonLime,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Icon(icon, color: Colors.white38, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(color: Colors.white, fontSize: 13.5),
-          ),
-        ),
-      ],
-    );
   }
 }
